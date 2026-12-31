@@ -1,29 +1,67 @@
-import { Check } from "lucide-react";
+import { BadgeCheck, FileText, Inbox, ListChecks, Send } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { cn } from "@/lib/utils/cn";
 
 const STEPS = ["DRAFT", "OPEN", "RESPONSES_RECEIVED", "UNDER_REVIEW", "ACCEPTED"] as const;
+const STEP_ICONS = [FileText, Send, Inbox, ListChecks, BadgeCheck] as const;
 
-/** Where the RFQ is in its life. A closed RFQ shows where it stopped. */
+/** RFQ completion summary and connected milestones with short stage descriptions. */
 export function RfqTimeline({ status }: { status: string }) {
   const t = useTranslations("RfqTimeline");
   const closed = status === "CLOSED";
-  const reached = closed ? 1 : STEPS.indexOf(status as (typeof STEPS)[number]);
+  const reached = closed ? 1 : Math.max(0, STEPS.indexOf(status as (typeof STEPS)[number]));
+  const complete = status === "ACCEPTED" ? STEPS.length : reached;
+  const percentage = Math.round((complete / STEPS.length) * 100);
+  const trackProgress = (reached / (STEPS.length - 1)) * 100;
+  const currentLabel = closed ? t("CLOSED") : t(STEPS[reached]);
+
   return (
-    <ol className="grid grid-cols-5 gap-1" aria-label={t("label")}>
-      {STEPS.map((s, i) => {
-        const done = i < reached || (i === reached && s === "ACCEPTED");
-        const current = i === reached && !done;
-        return (
-          <li key={s} className="flex flex-col gap-1.5" aria-current={current ? "step" : undefined}>
-            <span className={cn("h-1.5 rounded-full", done ? "bg-sage-500" : current ? (closed ? "bg-line-strong" : "bg-sun-400") : "bg-line")} />
-            <span className={cn("flex items-center gap-1 text-[11px] leading-tight sm:text-xs", done || current ? "font-medium text-ink" : "text-subtle")}>
-              {done && <Check className="size-3 shrink-0 text-sage-600" aria-hidden />}
-              {t(s)}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
+    <section aria-label={t("label")}>
+      <div className="mb-6 flex items-end justify-between gap-4 border-b border-line pb-5">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t("label")}</p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight">{currentLabel}</h2>
+          <p className="mt-1 text-sm text-muted">{t("completion", { complete, total: STEPS.length })}</p>
+        </div>
+        <p className={cn("font-serif text-4xl italic", status === "ACCEPTED" ? "text-success" : "text-bark-700")}>{percentage}%</p>
+      </div>
+
+      <div className="overflow-x-auto pb-1">
+        <div className="relative w-full min-w-[880px]">
+          <span aria-hidden className="absolute inset-x-0 top-5 block h-0.5 bg-bark-100">
+            <span className={cn("block h-full", closed ? "bg-bark-700" : "bg-success")} style={{ width: `${trackProgress}%` }} />
+          </span>
+          <ol aria-label={t("label")} className="relative flex justify-between">
+            {STEPS.map((step, index) => {
+              const Icon = STEP_ICONS[index];
+              const done = index < reached || (status === "ACCEPTED" && index === reached);
+              const current = index === reached;
+              return (
+                <li key={step} aria-current={current ? "step" : undefined} className="relative z-10 w-44 shrink-0 text-center">
+                  <span
+                    className={cn(
+                      "mx-auto grid size-10 place-items-center rounded-full",
+                      done
+                        ? closed
+                          ? "bg-bark-700 text-white"
+                          : "bg-success text-white"
+                        : current
+                          ? "bg-bark-700 text-white"
+                          : "bg-bark-100 text-bark-700",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <p className={cn("mt-3 text-sm font-semibold", done && !closed ? "text-success" : current ? "text-bark-800" : "text-bark-700/60")}>
+                    {t(step)}
+                  </p>
+                  <p className="mt-1 whitespace-nowrap text-[11px] leading-snug text-muted">{t(`${step}_DESCRIPTION`)}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      </div>
+    </section>
   );
 }
