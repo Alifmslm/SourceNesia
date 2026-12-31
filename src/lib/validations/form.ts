@@ -44,7 +44,8 @@ export const email = z.string().trim().toLowerCase().min(1, { error: "required" 
 export const password = z
   .string()
   .min(8, { error: "passwordMin" })
-  .max(128, { error: "tooLong" })
-  .refine((v) => /[A-Za-z]/.test(v) && /\d/.test(v), { error: "passwordWeak" });
+  .max(128, { error: "passwordMax" })
+  .refine((v) => /[A-Za-z]/.test(v), { error: "passwordLetter" })
+  .refine((v) => /\d/.test(v), { error: "passwordNumber" });
 export const oneOf = <T extends readonly [string, ...string[]]>(values: T) =>
   z.enum(values, { error: () => ({ message: "invalidOption" }) });

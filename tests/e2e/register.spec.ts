@@ -88,7 +88,7 @@ test.describe("registration", () => {
     expect((await context.cookies()).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
   });
 
-  test("invalid email and weak password are rejected", async ({ page, context }) => {
+  test("invalid email and password requirement errors are specific", async ({ page, context }) => {
     const data = buyerRegistration({ email: "not-an-email" });
 
     await page.goto("/en/register");
@@ -97,7 +97,13 @@ test.describe("registration", () => {
     await page.getByRole("button", { name: "Create account", exact: true }).click();
 
     await expect(page.getByText("Enter a valid email address.")).toBeVisible();
-    await expect(page.getByText("Use letters and at least one number.")).toBeVisible();
+    await expect(page.getByText("Add at least one number to your password.")).toBeVisible();
+
+    await page.getByLabel("Password", { exact: true }).fill("12345678");
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+
+    await expect(page.getByText("Add at least one letter to your password.")).toBeVisible();
+    await expect(page.getByText("Add at least one number to your password.")).not.toBeVisible();
     await expect(page).toHaveURL(/\/en\/register$/);
     expect((await context.cookies()).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
   });
