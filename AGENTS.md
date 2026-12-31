@@ -25,3 +25,12 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/) for every co
 - Keep the summary concise (72 characters or fewer), imperative, and without a trailing period.
 - Add a body when the reason or impact needs more explanation, and use a `BREAKING CHANGE:` footer for breaking changes.
 - Keep each commit focused on one logical change.
+
+## Branch names
+
+Use conventional branch names that reflect the branch's primary purpose:
+
+- Use `<type>/<short-kebab-case-description>`, for example `fix/login-register-error-messages` or `feat/supplier-onboarding`.
+- Use the same standard types as commit messages: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`.
+- Use lowercase letters, numbers, and hyphens; do not use spaces or underscores.
+- Keep the description concise and choose the type that best matches the branch's main change.
