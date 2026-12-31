@@ -843,7 +843,12 @@
     "OPEN": "Sent",
     "RESPONSES_RECEIVED": "Quotes in",
     "UNDER_REVIEW": "Shortlisted",
-    "ACCEPTED": "Accepted"
+    "ACCEPTED": "Accepted",
+    "DRAFT_DESCRIPTION": "Request created",
+    "OPEN_DESCRIPTION": "Suppliers notified",
+    "RESPONSES_RECEIVED_DESCRIPTION": "Quotes ready to compare",
+    "UNDER_REVIEW_DESCRIPTION": "Finalists under review",
+    "ACCEPTED_DESCRIPTION": "Winning supplier chosen"
   },
   "BuyerRfqs": {
     "metaTitle": "My RFQs",

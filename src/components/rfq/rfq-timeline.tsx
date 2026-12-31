@@ -5,58 +5,63 @@ import { cn } from "@/lib/utils/cn";
 const STEPS = ["DRAFT", "OPEN", "RESPONSES_RECEIVED", "UNDER_REVIEW", "ACCEPTED"] as const;
 const STEP_ICONS = [FileText, Send, Inbox, ListChecks, BadgeCheck] as const;
 
-/** Completion summary and milestone icons for the RFQ lifecycle. */
+/** RFQ completion summary and connected milestones with short stage descriptions. */
 export function RfqTimeline({ status }: { status: string }) {
   const t = useTranslations("RfqTimeline");
   const closed = status === "CLOSED";
   const reached = closed ? 1 : Math.max(0, STEPS.indexOf(status as (typeof STEPS)[number]));
   const complete = status === "ACCEPTED" ? STEPS.length : reached;
   const percentage = Math.round((complete / STEPS.length) * 100);
+  const trackProgress = (reached / (STEPS.length - 1)) * 100;
   const currentLabel = closed ? t("CLOSED") : t(STEPS[reached]);
 
   return (
     <section aria-label={t("label")}>
-      <div className="flex items-end justify-between gap-4">
+      <div className="mb-6 flex items-end justify-between gap-4 border-b border-line pb-5">
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.12em] text-muted">{t("label")}</p>
           <h2 className="mt-2 text-2xl font-semibold tracking-tight">{currentLabel}</h2>
           <p className="mt-1 text-sm text-muted">{t("completion", { complete, total: STEPS.length })}</p>
         </div>
-        <p className={cn("font-serif text-4xl italic", closed ? "text-muted" : "text-sage-700")}>{percentage}%</p>
+        <p className={cn("font-serif text-4xl italic", status === "ACCEPTED" ? "text-success" : "text-bark-700")}>{percentage}%</p>
       </div>
 
-      <div
-        role="progressbar"
-        aria-label={t("label")}
-        aria-valuemin={0}
-        aria-valuemax={100}
-        aria-valuenow={percentage}
-        aria-valuetext={`${percentage}% · ${currentLabel}`}
-        className="mt-5 h-2.5 overflow-hidden rounded-full bg-surface-2"
-      >
-        <div className={cn("h-full rounded-full", closed ? "bg-line-strong" : "bg-sage-400")} style={{ width: `${percentage}%` }} />
+      <div className="overflow-x-auto pb-1">
+        <div className="relative w-full min-w-[880px]">
+          <span aria-hidden className="absolute inset-x-0 top-5 block h-0.5 bg-bark-100">
+            <span className={cn("block h-full", closed ? "bg-bark-700" : "bg-success")} style={{ width: `${trackProgress}%` }} />
+          </span>
+          <ol aria-label={t("label")} className="relative flex justify-between">
+            {STEPS.map((step, index) => {
+              const Icon = STEP_ICONS[index];
+              const done = index < reached || (status === "ACCEPTED" && index === reached);
+              const current = index === reached;
+              return (
+                <li key={step} aria-current={current ? "step" : undefined} className="relative z-10 w-44 shrink-0 text-center">
+                  <span
+                    className={cn(
+                      "mx-auto grid size-10 place-items-center rounded-full",
+                      done
+                        ? closed
+                          ? "bg-bark-700 text-white"
+                          : "bg-success text-white"
+                        : current
+                          ? "bg-bark-700 text-white"
+                          : "bg-bark-100 text-bark-700",
+                    )}
+                  >
+                    <Icon className="size-4" aria-hidden />
+                  </span>
+                  <p className={cn("mt-3 text-sm font-semibold", done && !closed ? "text-success" : current ? "text-bark-800" : "text-bark-700/60")}>
+                    {t(step)}
+                  </p>
+                  <p className="mt-1 whitespace-nowrap text-[11px] leading-snug text-muted">{t(`${step}_DESCRIPTION`)}</p>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
       </div>
-
-      <ol className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
-        {STEPS.map((step, index) => {
-          const Icon = STEP_ICONS[index];
-          const done = index < reached || (status === "ACCEPTED" && index === reached);
-          const current = index === reached;
-          return (
-            <li key={step} aria-current={current ? "step" : undefined} className="flex items-center gap-1.5 text-xs">
-              <span
-                className={cn(
-                  "grid size-5 shrink-0 place-items-center rounded-md",
-                  done ? "bg-sage-100 text-sage-800" : closed && current ? "bg-surface-2 text-muted" : current ? "bg-sun-100 text-bark-900" : "bg-surface-2 text-subtle",
-                )}
-              >
-                <Icon className="size-3" aria-hidden />
-              </span>
-              <span className={done || current ? "font-medium text-ink" : "text-subtle"}>{t(step)}</span>
-            </li>
-          );
-        })}
-      </ol>
     </section>
   );
 }

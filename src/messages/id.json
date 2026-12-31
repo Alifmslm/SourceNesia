@@ -843,7 +843,12 @@
     "OPEN": "Terkirim",
     "RESPONSES_RECEIVED": "Penawaran masuk",
     "UNDER_REVIEW": "Shortlist",
-    "ACCEPTED": "Diterima"
+    "ACCEPTED": "Diterima",
+    "DRAFT_DESCRIPTION": "Permintaan dibuat",
+    "OPEN_DESCRIPTION": "Supplier diberi tahu",
+    "RESPONSES_RECEIVED_DESCRIPTION": "Penawaran siap dibandingkan",
+    "UNDER_REVIEW_DESCRIPTION": "Finalis sedang direview",
+    "ACCEPTED_DESCRIPTION": "Supplier pemenang dipilih"
   },
   "BuyerRfqs": {
     "metaTitle": "RFQ saya",
