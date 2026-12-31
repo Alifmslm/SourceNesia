@@ -57,6 +57,8 @@ test.describe("authentication", () => {
     await expect(
       page.getByRole("alert").filter({ hasText: "Email or password is incorrect." }),
     ).toBeVisible();
+    await expect(page.getByLabel("Work email", { exact: true })).toHaveValue(DEMO_ACCOUNTS.buyer.email);
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
     await expect(page).toHaveURL(/\/en\/login$/);
     expect((await context.cookies()).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
 

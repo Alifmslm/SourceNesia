@@ -2,7 +2,7 @@
 
 import { Building2, Globe2 } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState, type FormEvent } from "react";
 import { register } from "@/actions/auth";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
@@ -27,6 +27,7 @@ export function RegisterForm({ initialRole, countries }: { initialRole: Role; co
   const supplierType = useLabel("SupplierBusinessType");
   const [state, action, pending] = useActionState(register, initialFormState);
   const [role, setRole] = useState<Role>((state.values?.role as Role) ?? initialRole);
+  const formRef = useRef<HTMLFormElement>(null);
   const v = state.values ?? {};
   const e = state.errors ?? {};
 
@@ -35,13 +36,32 @@ export function RegisterForm({ initialRole, countries }: { initialRole: Role; co
     "aria-describedby": e[name] ? `${name}-error` : undefined,
   });
 
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form || !state.errors) return;
+
+    for (const name of Object.keys(state.errors)) {
+      const field = form.elements.namedItem(name);
+      if (field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) {
+        field.value = "";
+      }
+    }
+  }, [state.errors]);
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    // Keep non-password values after validation errors instead of letting React reset the form.
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    startTransition(() => action(formData));
+  }
+
   const roles = [
     { value: "BUYER" as const, icon: Globe2, title: t("roleBuyer"), text: t("roleBuyerText") },
     { value: "SUPPLIER" as const, icon: Building2, title: t("roleSupplier"), text: t("roleSupplierText") },
   ];
 
   return (
-    <form action={action} className="space-y-6" noValidate>
+    <form ref={formRef} action={action} onSubmit={handleSubmit} className="space-y-6" noValidate>
       {state.formError && <Alert tone="error">{err(state.formError)}</Alert>}
 
       <fieldset>
