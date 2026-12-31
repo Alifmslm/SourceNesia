@@ -27,6 +27,28 @@ async function fillRegistration(
 }
 
 test.describe("registration", () => {
+  test("role card content is vertically stacked and centered", async ({ page }) => {
+    await page.goto("/en/register");
+
+    for (const name of [/I'm a buyer/i, /I'm an Indonesian supplier/i]) {
+      const card = page.getByRole("radio", { name }).locator("..");
+      const icon = card.locator(":scope > span").first();
+      const text = card.locator(":scope > span").nth(1);
+      const cardBox = await card.boundingBox();
+      const iconBox = await icon.boundingBox();
+      const textBox = await text.boundingBox();
+      if (!cardBox || !iconBox || !textBox) throw new Error("Role card content should be visible");
+
+      expect(textBox.y).toBeGreaterThanOrEqual(iconBox.y + iconBox.height);
+      const iconCenter = iconBox.x + iconBox.width / 2;
+      const textCenter = textBox.x + textBox.width / 2;
+      expect(Math.abs(iconCenter - textCenter)).toBeLessThanOrEqual(1);
+      const topSpace = iconBox.y - cardBox.y;
+      const bottomSpace = cardBox.y + cardBox.height - textBox.y - textBox.height;
+      expect(Math.abs(topSpace - bottomSpace)).toBeLessThanOrEqual(1);
+    }
+  });
+
   test("buyer registration creates an account and reaches the buyer dashboard", async ({
     page,
     context,
