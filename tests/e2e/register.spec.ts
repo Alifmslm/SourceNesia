@@ -98,6 +98,8 @@ test.describe("registration", () => {
 
     await expect(page.getByText("Enter a valid email address.")).toBeVisible();
     await expect(page.getByText("Add at least one number to your password.")).toBeVisible();
+    await expect(page.getByLabel("Work email", { exact: true })).toHaveValue("");
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
 
     await page.getByLabel("Password", { exact: true }).fill("12345678");
     await page.getByRole("button", { name: "Create account", exact: true }).click();
@@ -106,6 +108,23 @@ test.describe("registration", () => {
     await expect(page.getByText("Add at least one number to your password.")).not.toBeVisible();
     await expect(page).toHaveURL(/\/en\/register$/);
     expect((await context.cookies()).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(false);
+  });
+
+  test("validation errors preserve all non-password registration values", async ({ page }) => {
+    const data = buyerRegistration({ password: "passwordonly" });
+
+    await page.goto("/en/register");
+    await fillRegistration(page, data);
+    await page.getByRole("button", { name: "Create account", exact: true }).click();
+
+    await expect(page.getByText("Add at least one number to your password.")).toBeVisible();
+    await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+    await expect(page.getByRole("radio", { name: /I'm a buyer/i })).toBeChecked();
+    await expect(page.getByLabel("Full name", { exact: true })).toHaveValue(data.fullName);
+    await expect(page.getByLabel("Company name", { exact: true })).toHaveValue(data.companyName);
+    await expect(page.getByLabel("Work email", { exact: true })).toHaveValue(data.email);
+    await expect(page.getByLabel("Country", { exact: true })).toHaveValue(data.country);
+    await expect(page.getByLabel("Business type", { exact: true })).toHaveValue(data.businessType);
   });
 
   test("duplicate email registration is rejected", async ({ page, browser }) => {
@@ -127,6 +146,7 @@ test.describe("registration", () => {
       await expect(
         secondPage.getByText("An account with this email already exists. Try signing in."),
       ).toBeVisible();
+      await expect(secondPage.getByLabel("Password", { exact: true })).toHaveValue(duplicate.password);
       await expect(secondPage).toHaveURL(/\/en\/register$/);
       expect((await secondContext.cookies()).some((cookie) => cookie.name === SESSION_COOKIE)).toBe(
         false,
