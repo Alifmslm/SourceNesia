@@ -71,7 +71,7 @@ export function RegisterForm({ initialRole, countries }: { initialRole: Role; co
             <label
               key={value}
               className={cn(
-                "flex cursor-pointer gap-3 rounded-2xl border p-4 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sun-400",
+                "flex flex-col items-center justify-center cursor-pointer gap-3 rounded-2xl border p-4 text-center transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sun-400",
                 role === value ? "border-bark-800 bg-sage-50" : "border-line bg-surface hover:border-line-strong",
               )}
             >

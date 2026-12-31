@@ -12,7 +12,7 @@ test.describe("public discovery", () => {
     expect(response?.ok()).toBe(true);
 
     await expect(page).toHaveTitle(/SourceNesia/);
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Tell us what you need");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Find Indonesian suppliers");
 
     const nav = page.getByRole("banner").getByRole("navigation", { name: "Main navigation" });
     await expect(nav.getByRole("link", { name: "Discover Suppliers" })).toHaveCount(0);

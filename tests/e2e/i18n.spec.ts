@@ -22,11 +22,11 @@ async function switchToEnglish(page: Page) {
 test.describe("internationalization", () => {
   test("switches from English to Indonesian on the landing page", async ({ page, context }) => {
     await page.goto("/en");
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Tell us what you need");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Find Indonesian suppliers");
 
     await switchToIndonesian(page);
 
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Tell us what you need");
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Temukan supplier Indonesia");
     const nav = page.getByRole("banner").getByRole("navigation", { name: "Navigasi utama" });
     await expect(nav.getByRole("link", { name: "Cari Supplier" })).toHaveCount(0);
     await expect(nav.getByRole("link", { name: "Jelajahi Produk" })).toHaveCount(0);
