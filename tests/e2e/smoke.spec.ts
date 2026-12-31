@@ -9,10 +9,19 @@ test.describe("public smoke", () => {
 
     await expect(page).toHaveTitle(/SourceNesia/);
     await expect(page.getByRole("banner").getByRole("link", { name: "SourceNesia home" })).toBeVisible();
-    await expect(page.getByRole("heading", { level: 1 })).toContainText("Tell us what you need");
-    await expect(
-      page.getByRole("searchbox", { name: "What do you want to source?" }),
-    ).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Find Indonesian suppliers");
+    const searchbox = page.getByRole("searchbox", { name: "What do you want to source?" });
+    await expect(searchbox).toBeVisible();
+    const placeholderFits = await searchbox.evaluate((element) => {
+      const input = element as HTMLInputElement;
+      const style = window.getComputedStyle(input);
+      const context = document.createElement("canvas").getContext("2d");
+      if (!context) return false;
+      context.font = `${style.fontSize} ${style.fontFamily}`;
+      const padding = parseFloat(style.paddingLeft) + parseFloat(style.paddingRight);
+      return context.measureText(input.placeholder).width <= input.clientWidth - padding;
+    });
+    expect(placeholderFits).toBe(true);
     await expect(page.getByRole("button", { name: "Find suppliers" })).toBeVisible();
   });
 
