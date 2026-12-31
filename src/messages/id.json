@@ -837,6 +837,8 @@
   },
   "RfqTimeline": {
     "label": "Progres RFQ",
+    "completion": "{complete} dari {total} tahap selesai",
+    "CLOSED": "Ditutup",
     "DRAFT": "Draf",
     "OPEN": "Terkirim",
     "RESPONSES_RECEIVED": "Penawaran masuk",

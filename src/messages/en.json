@@ -837,6 +837,8 @@
   },
   "RfqTimeline": {
     "label": "RFQ progress",
+    "completion": "{complete} of {total} stages complete",
+    "CLOSED": "Closed",
     "DRAFT": "Draft",
     "OPEN": "Sent",
     "RESPONSES_RECEIVED": "Quotes in",
