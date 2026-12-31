@@ -27,8 +27,12 @@ test.describe("buyer workflow", () => {
 
     // The shortcut is an icon in the header, not an item in the side menu.
     await expect(page.getByRole("navigation", { name: "Workspace" }).getByRole("link", { name: "Saved suppliers" })).toHaveCount(0);
-    await page.getByRole("banner").getByRole("link", { name: "Saved suppliers", exact: true }).click();
+    const savedLink = page.getByRole("banner").getByRole("link", { name: "Saved suppliers", exact: true });
+    await savedLink.click();
     await expect(page).toHaveURL(/\/en\/buyer\/saved$/);
+    await expect(savedLink).toHaveAttribute("aria-current", "page");
+    await expect(savedLink).not.toHaveClass(/(?:^|\s)bg-surface-2(?:\s|$)/);
+    await expect(savedLink.locator("svg")).toHaveCSS("fill", "rgb(71, 60, 51)");
     const savedCard = page.locator("li").filter({ hasText: "Banda Spice Traders" });
     await expect(savedCard).toBeVisible();
     await expect(savedCard.getByRole("link", { name: "Request quote", exact: true })).toBeVisible();

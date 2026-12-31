@@ -15,9 +15,9 @@ export function SavedSuppliersLink() {
       aria-label={t("saved")}
       title={t("saved")}
       aria-current={active ? "page" : undefined}
-      className={cn("grid size-9 place-items-center rounded-[10px] transition-colors hover:bg-surface-2", active && "bg-surface-2")}
+      className="grid size-9 place-items-center rounded-[10px] transition-colors hover:bg-surface-2"
     >
-      <Bookmark className={cn("size-[18px] text-bark-700", active && "fill-sun-400")} aria-hidden />
+      <Bookmark className={cn("size-[18px] text-bark-700", active && "fill-bark-800 text-bark-800")} aria-hidden />
     </Link>
   );
 }
