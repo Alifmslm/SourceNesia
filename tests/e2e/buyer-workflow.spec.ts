@@ -5,6 +5,12 @@ import { futureDate, uniqueSuffix } from "./support/data";
 test.describe("buyer workflow", () => {
   test.use({ storageState: AUTH_STATE_PATHS.buyer });
 
+  test("buyer dashboard shows five supplier recommendations", async ({ page }) => {
+    await page.goto("/en/buyer/dashboard");
+    const explore = page.locator("#explore-heading").locator("xpath=ancestor::section");
+    await expect(explore.locator("article")).toHaveCount(5);
+  });
+
   test("buyer can save a supplier, see it in saved list, and remove it", async ({ page }) => {
     await page.goto("/en/suppliers/banda-spice-traders");
 

@@ -18,6 +18,7 @@ export type SupplierFilters = {
   capacityUnit?: string;
   sort?: "relevance" | "name";
   page?: number;
+  limit?: number;
 };
 
 /** Documents a given viewer is allowed to know about (metadata only). */
@@ -149,6 +150,7 @@ function relevance(row: CardRow & { description: string | null }, q: string) {
 
 export async function searchSuppliers(filters: SupplierFilters) {
   const page = Math.max(1, filters.page ?? 1);
+  const pageSize = Math.max(1, filters.limit ?? PAGE_SIZE);
   const rows = await db.supplierProfile.findMany({
     where: buildWhere(filters),
     select: cardSelect,
@@ -163,8 +165,8 @@ export async function searchSuppliers(filters: SupplierFilters) {
   }
 
   const total = rows.length;
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const items = rows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).map(toCard);
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const items = rows.slice((page - 1) * pageSize, page * pageSize).map(toCard);
   return { items, total, page: Math.min(page, totalPages), totalPages };
 }
 
