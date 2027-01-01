@@ -13,6 +13,8 @@ export function RfqTimeline({ status }: { status: string }) {
   const complete = status === "ACCEPTED" ? STEPS.length : reached;
   const percentage = Math.round((complete / STEPS.length) * 100);
   const trackProgress = (reached / (STEPS.length - 1)) * 100;
+  // Offset the edge-to-edge track so its colored section ends at the current icon's center.
+  const progressWidth = status === "ACCEPTED" ? "100%" : `calc(${trackProgress}% + ${88 - reached * 44}px)`;
   const currentLabel = closed ? t("CLOSED") : t(STEPS[reached]);
 
   return (
@@ -23,13 +25,13 @@ export function RfqTimeline({ status }: { status: string }) {
           <h2 className="mt-2 text-2xl font-semibold tracking-tight">{currentLabel}</h2>
           <p className="mt-1 text-sm text-muted">{t("completion", { complete, total: STEPS.length })}</p>
         </div>
-        <p className={cn("font-serif text-4xl italic", status === "ACCEPTED" ? "text-success" : "text-bark-700")}>{percentage}%</p>
+        <p className={cn("font-serif text-4xl italic", status === "ACCEPTED" ? "text-success" : closed ? "text-bark-700" : "text-clay-700")}>{percentage}%</p>
       </div>
 
       <div className="overflow-x-auto pb-1">
         <div className="relative w-full min-w-[880px]">
           <span aria-hidden className="absolute inset-x-0 top-5 block h-0.5 bg-bark-100">
-            <span className={cn("block h-full", closed ? "bg-bark-700" : "bg-success")} style={{ width: `${trackProgress}%` }} />
+            <span className={cn("block h-full", closed ? "bg-bark-700" : "bg-success")} style={{ width: progressWidth }} />
           </span>
           <ol aria-label={t("label")} className="relative flex justify-between">
             {STEPS.map((step, index) => {
@@ -46,13 +48,15 @@ export function RfqTimeline({ status }: { status: string }) {
                           ? "bg-bark-700 text-white"
                           : "bg-success text-white"
                         : current
-                          ? "bg-bark-700 text-white"
-                          : "bg-bark-100 text-bark-700",
+                          ? closed
+                            ? "bg-bark-700 text-white"
+                            : "border-2 border-dashed border-clay-400 bg-clay-100 text-clay-700"
+                          : "bg-bark-50 text-bark-700",
                     )}
                   >
                     <Icon className="size-4" aria-hidden />
                   </span>
-                  <p className={cn("mt-3 text-sm font-semibold", done && !closed ? "text-success" : current ? "text-bark-800" : "text-bark-700/60")}>
+                  <p className={cn("mt-3 text-sm font-semibold", done && !closed ? "text-success" : current ? (closed ? "text-bark-800" : "text-clay-700") : "text-bark-700/60")}>
                     {t(step)}
                   </p>
                   <p className="mt-1 whitespace-nowrap text-[11px] leading-snug text-muted">{t(`${step}_DESCRIPTION`)}</p>
