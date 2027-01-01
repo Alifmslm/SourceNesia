@@ -36,7 +36,7 @@ export default async function BuyerDashboardPage({ searchParams }: PageProps<"/[
     getBuyerDashboard(user.buyerProfile.id),
   ]);
   const [result, categories, options, savedIds] = await Promise.all([
-    searchSuppliers({ q: filters.q, category: filters.category, province: filters.province, sort: filters.sort, page: filters.page }),
+    searchSuppliers({ q: filters.q, category: filters.category, province: filters.province, sort: filters.sort, page: filters.page, limit: 5 }),
     getCategoriesWithCounts(),
     getSupplierFilterOptions(),
     getSavedSupplierIds(user.buyerProfile.id),
