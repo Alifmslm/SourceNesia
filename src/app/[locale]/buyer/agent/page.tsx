@@ -11,6 +11,9 @@ import { requireBuyer } from "@/lib/auth/guards";
 import { listAgentRuns } from "@/lib/services/agent";
 import { formatDate } from "@/lib/utils/format";
 
+// Time the agent may keep working in the background after a request is sent.
+export const maxDuration = 120;
+
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("Agent"))("metaTitle") };
 }
@@ -73,11 +76,13 @@ export default async function AgentPage() {
                   <span className="min-w-0 flex-1">
                     <span className="block truncate font-medium group-hover:underline">{r.title}</span>
                     <span className="block text-xs text-muted">
-                      {formatDate(r.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })} · {t("matchesCount", { count: r.matchCount })}
+                      {formatDate(r.createdAt, locale, { dateStyle: "medium", timeStyle: "short" })}{r.status === "WAITING_APPROVAL" || r.status === "COMPLETED" ? ` · ${t("matchesCount", { count: r.matchCount })}` : null}
                     </span>
                   </span>
-                  <Badge tone={r.rfqStatus ? (r.rfqStatus === "DRAFT" ? "neutral" : "success") : "sun"} className="hidden sm:inline-flex">
-                    {r.rfqStatus ? (r.rfqStatus === "DRAFT" ? t("statusDraft") : t("statusSent")) : t("statusPending")}
+                  <Badge tone={r.rfqStatus ? (r.rfqStatus === "DRAFT" ? "neutral" : "success") : r.status === "DECLINED" ? "neutral" : "sun"} className="hidden sm:inline-flex">
+                    {r.rfqStatus
+                      ? t(r.rfqStatus === "DRAFT" ? "statusDraft" : "statusSent")
+                      : t(({ RUNNING: "statusRunning", WAITING_INPUT: "statusInput", DECLINED: "statusDeclined", FAILED: "statusFailed" } as const)[r.status as "RUNNING"] ?? "statusPending")}
                   </Badge>
                   <ArrowRight className="size-4 shrink-0 text-muted" aria-hidden />
                 </Link>

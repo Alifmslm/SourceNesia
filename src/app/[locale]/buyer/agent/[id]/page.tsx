@@ -3,9 +3,12 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getLocale, getTranslations } from "next-intl/server";
 import { Fragment, type ReactNode } from "react";
+import { AgentActivity } from "@/components/agent/agent-activity";
 import { AgentApprove, type ApproveMatch } from "@/components/agent/agent-approve";
+import { AgentDecisionButton } from "@/components/agent/agent-decision-button";
 import { AgentQuestions } from "@/components/agent/agent-questions";
 import { AgentModeBadge } from "@/components/agent/agent-mode-badge";
+import { AgentRefresher } from "@/components/agent/agent-refresher";
 import { EvidenceBadge } from "@/components/suppliers/evidence-badge";
 import { Alert } from "@/components/ui/alert";
 import { Breadcrumbs } from "@/components/ui/breadcrumbs";
@@ -21,6 +24,9 @@ import { providerDisplayName } from "@/lib/ai";
 import { briefIsComplete, getAgentRun, missingAnswers, type MatchGap, type MatchReason } from "@/lib/services/agent";
 import { cn } from "@/lib/utils/cn";
 import { formatDate, formatNumber } from "@/lib/utils/format";
+
+// Time the agent may keep working after the answers on this page are sent.
+export const maxDuration = 120;
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getTranslations("Agent"))("runTitle") };
@@ -40,7 +46,9 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
     db.buyerProfile.findUniqueOrThrow({ where: { id: user.buyerProfile.id }, select: { country: true } }),
   ]);
   if (!data) notFound();
-  const { run, proposal, matches, rfq } = data;
+  const { run, proposal, matches, rfq, interrupted } = data;
+  const working = run.status === "RUNNING" && !interrupted;
+  const declined = run.status === "DECLINED";
   const { brief } = proposal;
   const live = run.provider !== "offline";
   const providerName = providerDisplayName(run.provider);
@@ -48,7 +56,7 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
 
   // Same check the approve action runs, so the button state never lies.
   const complete = briefIsComplete(brief, buyer.country);
-  const questions = rfq ? [] : missingAnswers(proposal);
+  const questions = run.status === "WAITING_INPUT" ? missingAnswers(proposal) : [];
   const notes = [
     proposal.removed?.includes("code") ? t("removedCode") : null,
     proposal.removed?.includes("link") ? t("removedLink") : null,
@@ -79,8 +87,20 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
         return t("r_saved");
     }
   };
-  const gapText = (g: MatchGap): ReactNode =>
-    g.code === "certMissing" ? t("g_certMissing", { cert: cert(g.cert) }) : g.code === "moqAbove" ? t("g_moqAbove", { moq: formatNumber(g.moq, locale), unit: unit(g.unit) }) : t("g_noProduct");
+  const gapText = (g: MatchGap): ReactNode => {
+    switch (g.code) {
+      case "certMissing":
+        return t("g_certMissing", { cert: cert(g.cert) });
+      case "moqAbove":
+        return t("g_moqAbove", { moq: formatNumber(g.moq, locale), unit: unit(g.unit) });
+      case "capacityLow":
+        return t("g_capacityLow", { amount: formatNumber(g.amount, locale), unit: unit(g.unit), months: formatNumber(g.months, locale) });
+      case "capacityUnknown":
+        return t("g_capacityUnknown");
+      case "noProduct":
+        return t("g_noProduct");
+    }
+  };
 
   const approveMatches: ApproveMatch[] = matches.map((m) => ({
     supplierId: m.supplierId,
@@ -105,11 +125,12 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
     { icon: ShieldCheck, label: t("fCerts"), value: brief.requiredCertifications.length ? brief.requiredCertifications.map((c) => cert(c)).join(", ") : t("notStated"), missing: !brief.requiredCertifications.length },
   ];
 
-  const stage3 = rfq ? (rfq.status === "DRAFT" ? t("tl3Draft") : t("tl3Sent")) : t("tl3");
+  const stage3 = rfq ? (rfq.status === "DRAFT" ? t("tl3Draft") : t("tl3Sent")) : declined ? t("tl3Declined") : t("tl3");
+  const proposed = !working && !interrupted && questions.length === 0;
   const timeline = [
     { label: t("tl1"), done: true },
-    { label: t("tl2", { count: matches.length }), done: questions.length === 0 },
-    { label: stage3, done: !!rfq },
+    { label: proposed ? t("tl2", { count: matches.length }) : questions.length ? t("tl2Questions") : interrupted ? t("tl2Stopped") : t("tl2Running"), done: proposed },
+    { label: stage3, done: !!rfq || declined },
   ];
 
   return (
@@ -146,6 +167,8 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
         </Alert>
       )}
 
+      {proposal.plannerFallback && <Alert tone="warning">{t("plannerFallback")}</Alert>}
+
       {notes.length > 0 && (
         <Alert tone="warning">
           {notes.map((n) => (
@@ -154,7 +177,7 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
         </Alert>
       )}
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] xl:grid-rows-[auto_1fr]">
         <div className="space-y-4">
           <figure className="rounded-2xl rounded-tl-sm border border-line bg-surface-2 px-4 py-3">
             <figcaption className="text-xs font-medium text-muted">{t("youAsked")}</figcaption>
@@ -207,10 +230,34 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
           )}
         </div>
 
-        <section className="min-w-0">
+        <section className="min-w-0 xl:col-start-2 xl:row-span-2 xl:row-start-1">
           <h2 className="mb-3 text-[15px] font-semibold">{questions.length ? t("questionsTitle") : t("suppliersTitle")}</h2>
           {questions.length > 0 ? (
             <AgentQuestions runId={run.id} questions={questions} buyerCountry={buyer.country} />
+          ) : working ? (
+            <div className="space-y-2.5" role="status">
+              <AgentRefresher />
+              <p className="text-sm text-muted">{t("workingText")}</p>
+              {[0, 1, 2].map((i) => (
+                <div key={i} className="h-24 animate-pulse rounded-xl border border-line bg-surface-2" aria-hidden />
+              ))}
+            </div>
+          ) : interrupted ? (
+            <Card className="flex flex-col items-start gap-3 p-5">
+              <p className="font-medium">{t("interruptedTitle")}</p>
+              <p className="text-sm text-muted">{t("interruptedText")}</p>
+              <AgentDecisionButton runId={run.id} action="resume">
+                {t("resume")}
+              </AgentDecisionButton>
+            </Card>
+          ) : declined ? (
+            <Card className="flex flex-col items-start gap-3 p-5">
+              <p className="font-medium">{t("declinedTitle")}</p>
+              <p className="text-sm text-muted">{t("declinedText")}</p>
+              <Button asChild variant="outline">
+                <Link href="/buyer/agent">{t("newRun")}</Link>
+              </Button>
+            </Card>
           ) : rfq ? (
             <Card className="flex flex-col items-start gap-3 p-5">
               <p className="flex items-center gap-2 font-medium">
@@ -224,9 +271,21 @@ export default async function AgentRunPage(props: PageProps<"/[locale]/buyer/age
             <>
               {matches.length === 0 && <p className="mb-4 rounded-xl border border-dashed border-line px-4 py-6 text-center text-sm text-muted">{t("noMatches")}</p>}
               <AgentApprove runId={run.id} matches={approveMatches} complete={complete} />
+              <div className="mt-3 flex justify-end">
+                <AgentDecisionButton runId={run.id} action="decline">
+                  {t("decline")}
+                </AgentDecisionButton>
+              </div>
             </>
           )}
         </section>
+
+        {/* After the decision on small screens, under the draft on wide ones. */}
+        {(run.steps.length > 0 || working) && (
+          <div className="min-w-0 xl:col-start-1 xl:row-start-2">
+            <AgentActivity steps={run.steps} running={working} />
+          </div>
+        )}
       </div>
     </div>
   );

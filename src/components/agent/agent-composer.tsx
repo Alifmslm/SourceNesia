@@ -2,32 +2,21 @@
 
 import { Sparkles } from "lucide-react";
 import { useTranslations } from "next-intl";
-import { useEffect, useRef, useState } from "react";
+import { useRef } from "react";
 import { startAgentRun } from "@/actions/agent";
 import { useErrorText } from "@/components/forms/use-error-text";
 import { Button } from "@/components/ui/button";
 import { invalidProps, useFormSubmit } from "@/components/workspace/use-form-submit";
 import { MAX_AGENT_INPUT } from "@/lib/ai/brief";
-import { cn } from "@/lib/utils/cn";
 
 const REJECTIONS = ["reject_gibberish", "reject_unclear", "reject_off_topic", "reject_prohibited"] as const;
 
-/** Free-text request box. While the server works, it walks through the agent's three stages. */
+/** Free-text request box. Once the request is understood, the run page shows each step the agent takes. */
 export function AgentComposer() {
   const t = useTranslations("Agent");
   const err = useErrorText();
   const ref = useRef<HTMLTextAreaElement>(null);
   const { state, onSubmit, pending } = useFormSubmit(startAgentRun);
-  const [stage, setStage] = useState(0);
-
-  useEffect(() => {
-    if (!pending) return;
-    const timers = [setTimeout(() => setStage(1), 1600), setTimeout(() => setStage(2), 3600)];
-    return () => {
-      timers.forEach(clearTimeout);
-      setStage(0);
-    };
-  }, [pending]);
 
   const examples = [t("example1"), t("example2"), t("example3")];
   const rejected = REJECTIONS.find((r) => r === state.formError);
@@ -96,20 +85,10 @@ export function AgentComposer() {
       </div>
 
       {pending && (
-        <ol className="mt-4 grid gap-2 sm:grid-cols-3" aria-live="polite">
-          {[t("running1"), t("running2"), t("running3")].map((label, i) => (
-            <li
-              key={i}
-              className={cn(
-                "flex items-center gap-2 rounded-lg border px-3 py-2 text-[13px] transition-colors",
-                i < stage ? "border-sage-200 bg-sage-50 text-sage-800" : i === stage ? "border-sun-300 bg-surface text-ink" : "border-line bg-surface/60 text-subtle",
-              )}
-            >
-              <span className={cn("size-2 shrink-0 rounded-full", i < stage ? "bg-sage-500" : i === stage ? "animate-pulse bg-sun-500" : "bg-line-strong")} />
-              {label}
-            </li>
-          ))}
-        </ol>
+        <p className="mt-4 flex items-center gap-2 text-[13px] text-muted" role="status">
+          <span className="size-2 shrink-0 animate-pulse rounded-full bg-sun-500" aria-hidden />
+          {t("running1")}
+        </p>
       )}
     </form>
   );

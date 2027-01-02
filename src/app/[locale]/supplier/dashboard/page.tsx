@@ -24,10 +24,9 @@ const levelOf = { UPLOADED: "uploaded", REVIEWED: "reviewed", VERIFIED: "verifie
 
 export default async function SupplierDashboardPage() {
   const user = await requireSupplier();
-  const [t, tc, tp, tst, locale, unit, data] = await Promise.all([
+  const [t, tc, tst, locale, unit, data] = await Promise.all([
     getTranslations("SupplierDashboard"),
     getTranslations("Common"),
-    getTranslations("SupplierProfile"),
     getTranslations("Status"),
     getLocale(),
     getLabel("Units"),
@@ -73,23 +72,8 @@ export default async function SupplierDashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex-1 md:border-l md:border-line md:pl-6">
-            {data.completion.missing.length === 0 ? (
-              <p className="text-sm text-bark-700">{t("completionDone")}</p>
-            ) : (
-              <>
-                <p className="text-sm text-muted">{t("completionText")}</p>
-                <ul className="mt-2 flex flex-wrap gap-1.5">
-                  {data.completion.missing.map((m) => (
-                    <li key={m}>
-                      <Badge tone="warning">{tp(`missing_${m}`)}</Badge>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-          <Button asChild variant={data.completion.missing.length ? "dark" : "outline"}>
+          {data.completion.missing.length === 0 && <p className="flex-1 text-sm text-bark-700 md:border-l md:border-line md:pl-6">{t("completionDone")}</p>}
+          <Button asChild variant={data.completion.missing.length ? "dark" : "outline"} className="md:ml-auto">
             <Link href="/supplier/profile">{t("completeProfile")}</Link>
           </Button>
         </div>

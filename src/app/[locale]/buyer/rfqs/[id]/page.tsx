@@ -219,7 +219,7 @@ export default async function BuyerRfqDetailPage(props: PageProps<"/[locale]/buy
           {rfq.quotations.length > 0 && <p className="text-[12px] leading-relaxed text-muted">{t("compareNote")}</p>}
         </section>
 
-        <aside className="grid items-start gap-4 md:grid-cols-2">
+        <aside className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 md:grid-cols-2">
           <Card className="p-5">
             <h2 className="text-[15px] font-semibold">{t("request")}</h2>
             <dl className="mt-3 grid gap-3 text-sm">

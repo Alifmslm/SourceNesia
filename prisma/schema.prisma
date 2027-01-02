@@ -479,16 +479,69 @@ model Notification {
 
 /// Every Sourcing Agent run is recorded: what the buyer typed, what the model
 /// proposed, what the buyer changed, and whether it ran on a real model.
+enum AgentRunStatus {
+  RUNNING
+  WAITING_INPUT
+  WAITING_APPROVAL
+  COMPLETED
+  DECLINED
+  FAILED
+  REJECTED
+}
+
+enum AgentApprovalStatus {
+  PENDING
+  APPROVED
+  DECLINED
+}
+
 model AgentRun {
-  id            String   @id @default(cuid())
+  id            String         @id @default(cuid())
   buyerId       String
   input         String
-  provider      String // "anthropic" | "offline"
+  provider      String // "gemini" | "claude" | "grok" | "offline"; "anthropic" on old rows
+  status        AgentRunStatus @default(RUNNING)
   proposal      Json
   approvedRfqId String?
-  createdAt     DateTime @default(now())
+  // Held by the process that is executing the run. An expired lock means it was interrupted.
+  lockedUntil   DateTime?
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @default(now()) @updatedAt
 
-  buyer BuyerProfile @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  buyer    BuyerProfile   @relation(fields: [buyerId], references: [id], onDelete: Cascade)
+  steps    AgentStep[]
+  approval AgentApproval?
 
   @@index([buyerId])
+}
+
+// One executed tool call. The run's state is rebuilt from these rows.
+model AgentStep {
+  id         String   @id @default(cuid())
+  runId      String
+  seq        Int
+  tool       String
+  actor      String // who chose the step: a provider id, "offline" or "buyer"
+  note       String? // short reason the model gave, shown to the buyer
+  input      Json
+  output     Json?
+  error      String?
+  durationMs Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
+
+  @@unique([runId, seq])
+}
+
+// The gate in front of sending: an agent RFQ is only submitted by claiming a PENDING row.
+model AgentApproval {
+  id          String              @id @default(cuid())
+  runId       String              @unique
+  action      String // "send_rfq"
+  status      AgentApprovalStatus @default(PENDING)
+  requestedAt DateTime            @default(now())
+  decidedAt   DateTime?
+
+  run AgentRun @relation(fields: [runId], references: [id], onDelete: Cascade)
 }

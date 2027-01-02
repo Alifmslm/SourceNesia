@@ -5,7 +5,7 @@ export default function Loading() {
     <div>
       <Skeleton className="h-9 w-64" />
       <Skeleton className="mt-3 h-5 w-full max-w-xl" />
-      <div className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr]">
+      <div className="mt-8 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <Skeleton className="hidden h-[520px] lg:block" />
         <div>
           <Skeleton className="h-11 w-full" />

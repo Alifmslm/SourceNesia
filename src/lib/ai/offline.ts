@@ -97,7 +97,7 @@ function parseNumber(raw: string) {
 
 const STOP = new Set(["we", "need", "i", "a", "an", "the", "of", "for", "kami", "saya", "butuh", "perlu", "mencari", "looking", "to", "buy", "source", "some", "high", "quality", "premium", "grade"]);
 
-const STOP_AFTER = new Set(["for", "to", "from", "with", "by", "in", "and", "untuk", "ke", "dari", "dengan", "sebelum", "dan", "di", "per", "yang"]);
+const STOP_AFTER = new Set(["for", "to", "from", "with", "by", "in", "and", "untuk", "ke", "dari", "dengan", "sebelum", "dan", "di", "per", "yang", "shipped", "shipping", "delivered", "delivery", "sent", "dikirim", "kirim", "tiba"]);
 
 /** Indonesian product words → English, so catalogue search still finds English product names. */
 const EN_TERMS: Record<string, string> = {

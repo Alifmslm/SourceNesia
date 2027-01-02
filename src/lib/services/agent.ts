@@ -5,15 +5,15 @@ import type { RemovedKind } from "@/lib/ai/guard";
 import { countryName } from "@/lib/catalog/regions";
 import { db } from "@/lib/db";
 import { rfqSchema } from "@/lib/validations/rfq";
+import type { AgentState, Candidate, CapacityCheck, CertificationCheck, SupplierDetails } from "@/lib/agent/state";
 import { certificationEvidence, type EvidenceLevel } from "./evidence";
 import { visibleDocumentsWhere } from "./suppliers";
 
 /*
- * Sourcing Agent — the deterministic half.
+ * Sourcing Agent — facts and storage. The agent (src/lib/agent) decides which of
+ * these to ask for and when; the answers always come from here:
  *
- *   SourcingBrief ──▶ candidate query (published suppliers only)
- *                 ──▶ reasons + gaps per supplier, each tied to a real field or document
- *                 ──▶ ranked list, stored on AgentRun.proposal
+ *   findCandidates ──▶ compareCapacity / compareCertifications ──▶ finalMatches ──▶ AgentRun.proposal
  *
  * There is no score. Ranking only orders suppliers; what the buyer sees is the
  * list of reasons and gaps, so every claim can be checked on the profile.
@@ -34,7 +34,7 @@ export type MatchReason =
   | { code: "exportsTo"; country: string }
   | { code: "saved" };
 
-export type MatchGap = { code: "certMissing"; cert: string } | { code: "moqAbove"; moq: number; unit: string } | { code: "noProduct" };
+export type MatchGap = { code: "certMissing"; cert: string } | { code: "moqAbove"; moq: number; unit: string } | { code: "noProduct" } | { code: "capacityLow"; amount: number; unit: string; months: number } | { code: "capacityUnknown" };
 
 export type SupplierMatch = { supplierId: string; reasons: MatchReason[]; gaps: MatchGap[]; preselected: boolean };
 
@@ -45,6 +45,8 @@ export type AgentProposal = {
   model: string | null;
   fallbackReason?: "error" | "refusal" | "unparsed";
   fallbackStatus?: number;
+  /** The model stopped answering partway, so rule-based steps finished the run. */
+  plannerFallback?: boolean;
   /** What the input guard cut out before reading the request. */
   removed?: RemovedKind[];
   /** The buyer answered "flexible" for the delivery date. */
@@ -71,98 +73,169 @@ function compare(a: number, aUnit: string, b: number, bUnit: string): number | n
   return ak !== null && bk !== null ? ak - bk : null;
 }
 
-export async function matchSuppliers(brief: SourcingBrief, buyerId: string): Promise<SupplierMatch[]> {
-  // Words that describe quality or certification say nothing about *what* the product is.
-  const terms = brief.searchTerms.filter((t) => !GENERIC_TERMS.has(t)).slice(0, 6);
-  const primary = terms[0];
-  // A product counts when its name has any term, or its description has the main one.
-  const termMatch: Prisma.ProductWhereInput[] = [
-    ...terms.map((t) => ({ name: { contains: t, mode: "insensitive" as const } })),
-    ...(primary ? [{ description: { contains: primary, mode: "insensitive" as const } }] : []),
-  ];
+const supplierSelect = (buyerId: string) =>
+  ({
+    id: true,
+    companyName: true,
+    province: true,
+    yearEstablished: true,
+    monthlyCapacity: true,
+    capacityUnit: true,
+    declaredCertifications: true,
+    exportMarkets: true,
+    categories: { select: { slug: true } },
+    products: {
+      where: { status: "PUBLISHED" },
+      select: { name: true, description: true, moq: true, moqUnit: true, leadTimeDays: true, monthlyCapacity: true, capacityUnit: true },
+    },
+    documents: { where: visibleDocumentsWhere(), select: { id: true, certification: true, reviewStatus: true, expiryDate: true } },
+    savedBy: { where: { buyerId }, select: { id: true } },
+  }) satisfies Prisma.SupplierProfileSelect;
 
-  const rows = await db.supplierProfile.findMany({
-    where: {
-      status: "PUBLISHED",
-      OR: [
-        { categories: { some: { slug: brief.category } } },
-        ...(termMatch.length ? [{ products: { some: { status: "PUBLISHED" as const, OR: termMatch } } }] : []),
-      ],
-    },
-    select: {
-      id: true,
-      companyName: true,
-      monthlyCapacity: true,
-      capacityUnit: true,
-      declaredCertifications: true,
-      exportMarkets: true,
-      categories: { select: { slug: true } },
-      products: {
-        where: { status: "PUBLISHED" },
-        select: { name: true, description: true, moq: true, moqUnit: true, monthlyCapacity: true, capacityUnit: true },
-      },
-      documents: { where: visibleDocumentsWhere(), select: { id: true, certification: true, reviewStatus: true, expiryDate: true } },
-      savedBy: { where: { buyerId }, select: { id: true } },
-    },
+type SupplierRow = Prisma.SupplierProfileGetPayload<{ select: ReturnType<typeof supplierSelect> }>;
+
+/** Words that describe quality or certification say nothing about *what* the product is. */
+const productTerms = (terms: string[]) => terms.filter((t) => !GENERIC_TERMS.has(t));
+
+/** The product that best matches: a name with any term, or a description with the main one. */
+function matchingProduct(s: SupplierRow, searchTerms: string[]) {
+  const terms = productTerms(searchTerms);
+  // Terms are ordered most specific first, so the first hit is the closest product.
+  for (const t of terms) {
+    const hit = s.products.find((p) => p.name.toLowerCase().includes(t));
+    if (hit) return hit;
+  }
+  return s.products.find((p) => !!terms[0] && p.description.toLowerCase().includes(terms[0]));
+}
+
+const exportsTo = (s: SupplierRow, country: string | null) => !!country && s.exportMarkets.some((m) => m.toLowerCase() === countryName(country, "en").toLowerCase());
+
+function statedCapacity(s: SupplierRow, searchTerms: string[]) {
+  const product = matchingProduct(s, searchTerms);
+  if (product?.monthlyCapacity && product.capacityUnit) return { amount: product.monthlyCapacity, unit: product.capacityUnit };
+  return s.monthlyCapacity && s.capacityUnit ? { amount: s.monthlyCapacity, unit: s.capacityUnit } : null;
+}
+
+/** A buyer without a fixed date is assumed to accept deliveries spread over a year. */
+const FLEXIBLE_MONTHS = 12;
+
+/** Can the stated monthly output cover the quantity before the delivery date? Unknown when it is not stated or the units differ. */
+export function capacityFit(brief: Pick<SourcingBrief, "quantity" | "unit" | "deliveryDate">, monthly: { amount: number; unit: string } | null, now = new Date()) {
+  const monthsAvailable = brief.deliveryDate ? Math.max(1, Math.floor((new Date(`${brief.deliveryDate}T23:59:59Z`).getTime() - now.getTime()) / (30 * 86_400_000))) : FLEXIBLE_MONTHS;
+  const ratio = monthly && brief.quantity && brief.unit ? (monthly.unit === brief.unit ? brief.quantity / monthly.amount : (toKg(brief.quantity, brief.unit) ?? NaN) / (toKg(monthly.amount, monthly.unit) ?? NaN)) : NaN;
+  if (!Number.isFinite(ratio)) return { status: "unknown" as const, monthly, monthsNeeded: null, monthsAvailable };
+  const monthsNeeded = Math.ceil(ratio);
+  return { status: monthsNeeded > monthsAvailable ? ("too_low" as const) : ("enough" as const), monthly, monthsNeeded, monthsAvailable };
+}
+
+/** Each required certification with its evidence, or why it does not count. */
+function certificationStatus(s: SupplierRow, required: readonly string[]) {
+  const evidence = certificationEvidence(s.declaredCertifications, s.documents);
+  return required.map((cert) => {
+    const e = evidence.find((x) => x.key === cert);
+    return { cert, status: !e ? ("missing" as const) : e.expired ? ("expired" as const) : e.level };
   });
+}
+const certificationCounts = (status: ReturnType<typeof certificationStatus>[number]["status"]) => status !== "missing" && status !== "expired" && status !== "rejected";
 
-  const destination = brief.destinationCountry ? countryName(brief.destinationCountry, "en").toLowerCase() : null;
+/* ---- Tool back ends. Each answers from published profile data only. ---- */
 
-  const scored = rows.map((s) => {
+/** Published suppliers with a matching product, then (optionally) others in the same category. */
+export async function findCandidates(brief: SourcingBrief, buyerId: string, includeCategory: boolean): Promise<Omit<Candidate, "ref">[]> {
+  const terms = productTerms(brief.searchTerms).slice(0, 6);
+  const productWhere: Prisma.ProductWhereInput[] = [
+    ...terms.map((t) => ({ name: { contains: t, mode: "insensitive" as const } })),
+    ...(terms[0] ? [{ description: { contains: terms[0], mode: "insensitive" as const } }] : []),
+  ];
+  const where: Prisma.SupplierProfileWhereInput[] = [
+    ...(productWhere.length ? [{ products: { some: { status: "PUBLISHED" as const, OR: productWhere } } }] : []),
+    ...(includeCategory ? [{ categories: { some: { slug: brief.category } } }] : []),
+  ];
+  if (!where.length) return [];
+  const rows = await db.supplierProfile.findMany({ where: { status: "PUBLISHED", OR: where }, select: supplierSelect(buyerId), orderBy: { companyName: "asc" } });
+  const found = rows.map((s) => ({
+    supplierId: s.id,
+    name: s.companyName.slice(0, 80),
+    province: s.province,
+    product: matchingProduct(s, terms)?.name.slice(0, 120) ?? null,
+    exportsToDestination: exportsTo(s, brief.destinationCountry),
+    saved: s.savedBy.length > 0,
+  }));
+  return [...found.filter((c) => c.product), ...found.filter((c) => !c.product)];
+}
+
+async function loadCandidates(candidates: Candidate[], buyerId = "") {
+  const rows = await db.supplierProfile.findMany({ where: { id: { in: candidates.map((c) => c.supplierId) }, status: "PUBLISHED" }, select: supplierSelect(buyerId) });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  return candidates.flatMap((c) => {
+    const row = byId.get(c.supplierId);
+    return row ? [{ c, row }] : [];
+  });
+}
+
+export async function describeSuppliers(candidates: Candidate[]): Promise<SupplierDetails[]> {
+  return (await loadCandidates(candidates)).map(({ c, row }) => ({
+    ref: c.ref,
+    name: c.name,
+    yearEstablished: row.yearEstablished,
+    exportMarkets: row.exportMarkets.slice(0, 10),
+    products: row.products.slice(0, 5).map((p) => ({ name: p.name.slice(0, 120), minimumOrder: p.moq, unit: p.moqUnit, leadTimeDays: p.leadTimeDays })),
+    notOnProfile: [...(row.yearEstablished ? [] : ["year established"]), ...(row.monthlyCapacity ? [] : ["monthly capacity"]), ...(row.exportMarkets.length ? [] : ["export markets"]), ...(row.documents.length ? [] : ["documents"])],
+  }));
+}
+
+export async function compareCapacity(state: AgentState, candidates: Candidate[]): Promise<CapacityCheck[]> {
+  const rows = new Map((await loadCandidates(candidates)).map(({ c, row }) => [c.ref, row]));
+  // A supplier that unpublished meanwhile still gets an answer, so the run can move on.
+  return candidates.map((c) => {
+    const row = rows.get(c.ref);
+    return { ref: c.ref, name: c.name, ...capacityFit(state.brief, row ? statedCapacity(row, state.terms) : null) };
+  });
+}
+
+export async function compareCertifications(state: AgentState, candidates: Candidate[]): Promise<CertificationCheck[]> {
+  const rows = new Map((await loadCandidates(candidates)).map(({ c, row }) => [c.ref, row]));
+  return candidates.map((c) => {
+    const row = rows.get(c.ref);
+    const certifications = row ? certificationStatus(row, state.brief.requiredCertifications) : state.brief.requiredCertifications.map((cert) => ({ cert, status: "missing" as const }));
+    return { ref: c.ref, name: c.name, certifications, allFound: certifications.every((x) => certificationCounts(x.status)) };
+  });
+}
+
+/** The list the buyer decides on: recommended suppliers first, each with reasons and gaps read fresh from the database. */
+export async function finalMatches(state: AgentState, buyerId: string, selected: Candidate[]): Promise<SupplierMatch[]> {
+  const { brief } = state;
+  const chosen = new Set(selected.map((c) => c.supplierId));
+  const ordered = [...selected, ...state.candidates.filter((c) => !chosen.has(c.supplierId))];
+  const matches = (await loadCandidates(ordered, buyerId)).map(({ row: s }) => {
     const reasons: MatchReason[] = [];
     const gaps: MatchGap[] = [];
-
-    const inName = (p: { name: string }) => terms.some((t) => p.name.toLowerCase().includes(t));
-    const hit = (p: { name: string; description: string }) => inName(p) || (!!primary && p.description.toLowerCase().includes(primary));
-    const products = s.products.filter(hit).sort((a, b) => Number(inName(b)) - Number(inName(a)));
-    const product = products[0];
-    const inCategory = s.categories.some((c) => c.slug === brief.category);
+    const product = matchingProduct(s, state.terms);
 
     if (product) reasons.push({ code: "product", product: product.name });
-    else if (inCategory) reasons.push({ code: "category" });
-    if (!product) gaps.push({ code: "noProduct" });
-
-    const evidence = certificationEvidence(s.declaredCertifications, s.documents);
-    let missingCerts = 0;
-    for (const cert of brief.requiredCertifications) {
-      const e = evidence.find((x) => x.key === cert);
-      if (e && e.level !== "rejected" && !e.expired) reasons.push({ code: "cert", cert, level: e.level });
-      else {
-        gaps.push({ code: "certMissing", cert });
-        missingCerts++;
-      }
+    else {
+      if (s.categories.some((c) => c.slug === brief.category)) reasons.push({ code: "category" });
+      gaps.push({ code: "noProduct" });
     }
-
+    for (const { cert, status } of certificationStatus(s, brief.requiredCertifications)) {
+      if (certificationCounts(status)) reasons.push({ code: "cert", cert, level: status as EvidenceLevel });
+      else gaps.push({ code: "certMissing", cert });
+    }
     if (product && brief.quantity && brief.unit) {
       const diff = compare(product.moq, product.moqUnit, brief.quantity, brief.unit);
-      if (diff !== null && diff <= 0) reasons.push({ code: "moqFits", moq: product.moq, unit: product.moqUnit });
-      if (diff !== null && diff > 0) gaps.push({ code: "moqAbove", moq: product.moq, unit: product.moqUnit });
+      if (diff !== null) (diff <= 0 ? reasons : gaps).push({ code: diff <= 0 ? "moqFits" : "moqAbove", moq: product.moq, unit: product.moqUnit } as MatchReason & MatchGap);
     }
-    const capacity = product?.monthlyCapacity && product.capacityUnit ? { amount: product.monthlyCapacity, unit: product.capacityUnit } : s.monthlyCapacity && s.capacityUnit ? { amount: s.monthlyCapacity, unit: s.capacityUnit } : null;
-    if (capacity) reasons.push({ code: "capacity", ...capacity });
-    if (destination && s.exportMarkets.some((m) => m.toLowerCase() === destination)) reasons.push({ code: "exportsTo", country: brief.destinationCountry! });
+    const fit = capacityFit(brief, statedCapacity(s, state.terms));
+    if (fit.status === "too_low") gaps.push({ code: "capacityLow", ...fit.monthly!, months: fit.monthsNeeded! });
+    else if (fit.monthly) reasons.push({ code: "capacity", ...fit.monthly });
+    else gaps.push({ code: "capacityUnknown" });
+    if (exportsTo(s, brief.destinationCountry)) reasons.push({ code: "exportsTo", country: brief.destinationCountry! });
     if (s.savedBy.length) reasons.push({ code: "saved" });
-
-    const covered = reasons.filter((r) => r.code === "cert").length;
-    // Ordering only: product match first, then fewest missing certifications, then most backed claims.
-    const rank = [product ? 1 : 0, -missingCerts, covered, inCategory ? 1 : 0, s.savedBy.length ? 1 : 0];
-    return { supplierId: s.id, name: s.companyName, reasons, gaps, rank, missingCerts, product: !!product, inCategory };
+    return { supplierId: s.id, reasons, gaps, preselected: chosen.has(s.id) };
   });
-
-  scored.sort((a, b) => {
-    for (let i = 0; i < a.rank.length; i++) if (a.rank[i] !== b.rank[i]) return b.rank[i] - a.rank[i];
-    return a.name.localeCompare(b.name);
-  });
-
-  let picked = 0;
-  return scored
-    .filter((s) => s.product || s.inCategory)
-    .slice(0, MAX_MATCHES)
-    .map((s) => {
-      const preselected = s.product && s.missingCerts === 0 && picked < MAX_PRESELECTED;
-      if (preselected) picked++;
-      return { supplierId: s.supplierId, reasons: s.reasons, gaps: s.gaps, preselected };
-    });
+  // Recommended first, then suppliers that at least sell the product.
+  const rank = (m: SupplierMatch) => (m.preselected ? 0 : m.reasons.some((r) => r.code === "product") ? 1 : 2);
+  return matches.sort((a, b) => rank(a) - rank(b)).slice(0, MAX_MATCHES);
 }
 
 export function readProposal(json: Prisma.JsonValue): AgentProposal | null {
@@ -176,7 +249,7 @@ export async function listAgentRuns(buyerId: string, take = 8) {
     orderBy: { createdAt: "desc" },
     // Rejected attempts are stored for the rate limit but not listed.
     take: take + AGENT_RUNS_PER_HOUR * 2,
-    select: { id: true, input: true, provider: true, proposal: true, approvedRfqId: true, createdAt: true },
+    select: { id: true, input: true, provider: true, status: true, proposal: true, approvedRfqId: true, createdAt: true },
   });
   const shown = runs.filter((r) => readProposal(r.proposal)).slice(0, take);
   const rfqIds = shown.flatMap((r) => (r.approvedRfqId ? [r.approvedRfqId] : []));
@@ -190,7 +263,7 @@ export async function listAgentRuns(buyerId: string, take = 8) {
 
 /** One run with its proposal and the current state of every matched supplier. */
 export async function getAgentRun(buyerId: string, runId: string) {
-  const run = await db.agentRun.findFirst({ where: { id: runId, buyerId } });
+  const run = await db.agentRun.findFirst({ where: { id: runId, buyerId }, include: { steps: { orderBy: { seq: "asc" } } } });
   if (!run) return null;
   const proposal = readProposal(run.proposal);
   if (!proposal) return null;
@@ -209,7 +282,13 @@ export async function getAgentRun(buyerId: string, runId: string) {
     const supplier = byId.get(m.supplierId);
     return supplier ? [{ ...m, supplier }] : [];
   });
-  return { run, proposal, matches, rfq };
+  return { run, proposal, matches, rfq, interrupted: isInterrupted(run) };
+}
+
+/** A run nobody is working on any more: it failed, or its process was stopped mid-way. */
+export function isInterrupted(run: { status: string; lockedUntil: Date | null; updatedAt: Date }, now = Date.now()) {
+  if (run.status === "FAILED") return true;
+  return run.status === "RUNNING" && (run.lockedUntil ? run.lockedUntil.getTime() : run.updatedAt.getTime() + 30_000) < now;
 }
 
 export async function agentRunsLastHour(buyerId: string) {
