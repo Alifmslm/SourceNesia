@@ -30,7 +30,7 @@ export default async function NewRfqPage(props: PageProps<"/[locale]/buyer/rfqs/
   const target = typeof sp.supplier === "string" ? suppliers.find((s) => s.slug === sp.supplier) : undefined;
   // "Edit before sending" from a Sourcing Agent proposal pre-fills everything the agent understood.
   const agent = typeof sp.agent === "string" ? await getAgentRun(user.buyerProfile.id, sp.agent) : null;
-  const fromAgent = agent && !agent.rfq ? agent : null;
+  const fromAgent = agent && !agent.rfq && agent.run.status === "WAITING_APPROVAL" ? agent : null;
   const picked = typeof sp.s === "string" ? sp.s.split(",") : (fromAgent?.matches.filter((m) => m.preselected).map((m) => m.supplierId) ?? []);
   const agentValues = fromAgent
     ? briefToRfqValues(fromAgent.proposal.brief, buyer.country, picked.filter((id) => fromAgent.matches.some((m) => m.supplierId === id)).slice(0, 10))
