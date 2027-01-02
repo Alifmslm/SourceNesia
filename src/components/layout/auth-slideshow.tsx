@@ -38,6 +38,7 @@ export function AuthSlideshow() {
           alt=""
           fill
           sizes="(min-width: 1024px) 520px, 1px"
+          loading={i === 0 ? "eager" : "lazy"}
           data-active={i === shown}
           className={cn("object-cover transition-opacity duration-1000 ease-in-out", i === shown ? "opacity-100" : "opacity-0")}
         />
