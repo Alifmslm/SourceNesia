@@ -19,7 +19,9 @@ SourceNesia adalah platform B2B yang menghubungkan pembeli internasional dengan 
 
 ## Fitur utama
 
-- **Agen sourcing.** AI mengubah kalimat biasa menjadi draf RFQ, lalu aplikasi menanyakan data yang kurang dan mencari supplier di database.
+- **Agen sourcing.** AI mengubah kalimat biasa menjadi draf RFQ, menyusun rencana, lalu memilih dan menjalankan *tool* satu per satu sampai proposalnya siap.
+- **Langkah agen terlihat.** Halaman proposal menampilkan rencana, *tool* yang dipakai, hasilnya, dan siapa yang memilih langkah itu: model AI, aturan tetap, atau pembeli.
+- **Tetap selesai saat AI gagal.** Setelah tiga kegagalan berturut-turut, aturan tetap melanjutkan dari langkah terakhir. Proses yang terputus bisa dilanjutkan.
 - **Persetujuan manusia.** Server menolak pengiriman RFQ dari agen tanpa persetujuan pembeli. Satu persetujuan hanya menghasilkan satu RFQ, walau tombolnya ditekan bersamaan dari dua tab.
 - **Alasan yang bisa dicek.** Setiap supplier tampil dengan alasan dan kekurangannya. Supplier, MOQ, kapasitas, dan sertifikat berasal dari database, bukan dari karangan AI.
 - **Label bukti sertifikat.** Klaim supplier dibedakan menjadi dinyatakan, diunggah, direview, dan terverifikasi. Hanya admin yang bisa menaikkan statusnya.
@@ -29,7 +31,8 @@ SourceNesia adalah platform B2B yang menghubungkan pembeli internasional dengan 
 
 ### Batasan saat ini
 
-- AI dipakai untuk membaca permintaan. Pencarian supplier dijalankan oleh aturan di kode, belum oleh agen yang memilih *tool* sendiri.
+- Tanpa API key, langkah agen dipilih oleh aturan tetap, bukan oleh model AI. Aplikasi menampilkan labelnya.
+- Kapasitas dibandingkan dengan angka yang ditulis supplier di profilnya, bukan hasil audit.
 - Belum ada pelacakan pengiriman, pembayaran, email, atau pemeriksaan aturan ekspor-impor.
 - Perbandingan harga belum mengonversi mata uang.
 
@@ -42,15 +45,33 @@ flowchart TD
     B -- lolos --> C[AI menyusun draf RFQ]
     C -- di luar topik atau barang terlarang --> X
     C -- data kurang --> D[Kartu pertanyaan]
-    D --> E[Supplier dicocokkan dari database]
-    C -- data lengkap --> E
-    E --> F{Pembeli menyetujui?}
+    D --> P
+    C -- data lengkap --> P[Agen menyusun rencana]
+    P --> E[Agen memilih satu tool]
+    E --> S[Server memeriksa dan menjalankan tool]
+    S -- belum selesai --> E
+    S -- proposal siap --> F{Pembeli menyetujui?}
+    F -- tolak --> Z[Proposal ditutup, tidak bisa dikirim]
     F -- belum --> G[Ubah draf atau pilihan supplier]
     G --> F
     F -- ya --> H[RFQ terkirim ke supplier terpilih]
     H --> I[Supplier mengirim penawaran]
     I --> J[Pembeli membandingkan dan memutuskan]
 ```
+
+### Tool agen
+
+| Tool | Fungsi | Mengubah data? |
+|---|---|---|
+| `set_plan` | Memecah permintaan menjadi 2 sampai 7 langkah | Tidak |
+| `search_suppliers` | Mencari supplier yang sudah terbit, paling banyak 3 kali | Tidak |
+| `get_supplier_details` | Membaca produk, MOQ, dan waktu produksi | Tidak |
+| `check_supplier_capacity` | Membandingkan kapasitas dengan jumlah dan tenggat | Tidak |
+| `check_supplier_certifications` | Memeriksa sertifikat dan tingkat buktinya | Tidak |
+| `create_rfq_draft` | Menyimpan draf proposal | Hanya proposal milik pembeli |
+| `request_human_approval` | Menyerahkan keputusan ke pembeli | Membuat permintaan persetujuan |
+
+**Tidak ada tool untuk mengirim RFQ.** Model hanya memilih nama tool dan argumennya. Server memeriksa keduanya, menolak supplier yang belum lolos pemeriksaan, dan baru mengirim RFQ setelah pembeli menyetujui. Batasnya 12 langkah model dan 60 detik per proses.
 
 ## Teknologi
 
@@ -71,10 +92,11 @@ prisma/          skema database, migrasi, dan data contoh
 src/app/         halaman dan API
 src/actions/     aksi server, seperti login dan mengirim RFQ
 src/components/  komponen tampilan
+src/lib/agent/   tool registry, perencana, dan pelaksana langkah agen
 src/lib/ai/      penyaring input, prompt, provider AI, mode offline
 src/lib/         autentikasi, layanan, validasi
 src/messages/    teks Inggris dan Indonesia
-tests/           tes unit dan E2E
+tests/           tes unit, agen, dan E2E
 ```
 
 ## Yang dibutuhkan
@@ -141,9 +163,10 @@ pnpm typecheck
 pnpm i18n:check
 pnpm test:unit
 pnpm test:e2e
+pnpm test:agent
 ```
 
-Sebelum tes E2E pertama, jalankan `pnpm exec playwright install chromium`. Database tes **dikosongkan setiap kali dijalankan**.
+Sebelum tes E2E pertama, jalankan `pnpm exec playwright install chromium`. Database tes **dikosongkan setiap kali dijalankan**. `test:agent` memakai database yang sama dan model AI tiruan, jadi tidak butuh API key.
 
 ## Contoh penggunaan
 
@@ -152,7 +175,7 @@ Sebelum tes E2E pertama, jalankan `pnpm exec playwright install chromium`. Datab
 
    > We need 5 tons of organic coconut sugar shipped to Japan by June 2027
 
-3. Periksa draf RFQ dan supplier yang cocok, lalu tekan **Approve & send**.
+3. Lihat rencana dan langkah agen, periksa supplier yang disarankan, lalu tekan **Approve & send** atau **Decline proposal**.
 4. Masuk sebagai supplier, buka **RFQs**, lalu kirim penawaran.
 5. Kembali sebagai pembeli untuk membandingkan dan memilih penawaran.
 
