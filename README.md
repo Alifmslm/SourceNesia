@@ -10,12 +10,12 @@ SourceNesia adalah platform B2B yang menghubungkan pembeli internasional dengan 
 | **Video demo** | _segera ditambahkan_ |
 | **Lomba** | Tech League 2026, Software Development, GDGoC IPB |
 | **Tema** | Agentic Era: Human-AI Collaboration in the Digital Economy |
-| **Tim** | BAKMI GM gapake ayam |
+| **Tim** | Barudak TVA |
 
 | Anggota | Institusi | GitHub |
 |---|---|---|
+| Alif Muslim Abdurrahman (ketua) | Telkom University | [@Alifmslm](https://github.com/Alifmslm) |
 | Nayla Aqila Argia | IPB University | [@naymiwa](https://github.com/naymiwa) |
-| Alif Muslim Abdurrahman | Telkom University | [@Alifmslm](https://github.com/Alifmslm) |
 
 ## Fitur utama
 
@@ -172,7 +172,7 @@ Akun admin tidak bisa didaftarkan lewat aplikasi. Isi `ADMIN_EMAIL` dan `ADMIN_P
 Kode memakai [Lisensi MIT](LICENSE).
 
 - **Asal proyek.** SourceNesia adalah lanjutan dari [NusaSource](https://github.com/naymiwa/NusaSource), karya tim yang sama yang mulai dibuat pada 20 Desember 2026.
-- **Bantuan AI.** Claude Code dipakai selama pengembangan, termasuk untuk menulis kode, tes, dan dokumentasi.
+- **Bantuan AI.** Codex dan Claude Code dipakai sebagai alat bantu, termasuk untuk menulis kode, tes, dan dokumentasi.
 - **Foto** berasal dari Unsplash, dan logo supplier demo dibuat untuk proyek ini. Daftarnya ada di [public/images/CREDITS.md](public/images/CREDITS.md).
 - **Library utama:** Next.js, React, Tailwind CSS, Radix UI, next-intl, Zod, Sonner, dan node-postgres (MIT); Prisma, Anthropic SDK, class-variance-authority, dan Playwright (Apache-2.0); bcryptjs (BSD-3-Clause); Lucide, d3-geo, topojson-client, dan world-atlas (ISC).
 - **Font:** Inter dan Instrument Serif lewat Google Fonts (SIL Open Font License).
