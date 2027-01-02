@@ -21,5 +21,10 @@ function sanitise(node: unknown): unknown {
   return out;
 }
 
+/** Zod schema → JSON Schema every provider accepts. Limits stripped here are still enforced by zod. */
+export function toJsonSchema(schema: z.ZodType) {
+  return sanitise(z.toJSONSchema(schema)) as JsonSchemaNode;
+}
+
 /** JSON Schema shared by every structured-output provider. */
-export const briefJsonSchema = sanitise(z.toJSONSchema(sourcingBriefSchema)) as JsonSchemaNode;
+export const briefJsonSchema = toJsonSchema(sourcingBriefSchema);

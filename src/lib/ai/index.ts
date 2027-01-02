@@ -45,6 +45,12 @@ export function activeProvider(): AiProvider | null {
   return AUTO_ORDER.map((id) => PROVIDERS[id]).find((p) => p.configured()) ?? null;
 }
 
+/** The provider that read a run's request, if it is still configured. Null means rule-based steps. */
+export function providerForRun(id: string): AiProvider | null {
+  const provider = Object.hasOwn(PROVIDERS, id) ? PROVIDERS[id as AiProviderId] : null;
+  return provider?.configured() ? provider : null;
+}
+
 export function activeModel(): string | null {
   return activeProvider()?.model() ?? null;
 }
