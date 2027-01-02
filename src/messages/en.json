@@ -604,7 +604,6 @@
     "metaTitle": "Supplier dashboard",
     "welcome": "Welcome back, {name}",
     "completion": "Profile completion",
-    "completionText": "Buyers trust complete profiles. Missing items:",
     "completionDone": "Your profile has all the key information buyers look for.",
     "completeProfile": "Complete profile",
     "statusDraft": "Not published — buyers cannot see your profile yet.",
