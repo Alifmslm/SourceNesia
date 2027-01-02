@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 import { AUTH_STATE_PATHS } from "./support/auth";
+import { getE2eBaseUrl, getE2eDatabaseUrl } from "./support/env";
 
 test.describe("sourcing agent guardrails", () => {
   test.use({ storageState: AUTH_STATE_PATHS.buyer });
@@ -38,5 +40,48 @@ test.describe("sourcing agent guardrails", () => {
 
     await expect(page.getByRole("checkbox").first()).toBeAttached();
     await expect(page.getByRole("button", { name: /Approve/ })).toBeVisible();
+  });
+
+  test("approving twice at the same moment sends exactly one RFQ, and the supplier receives it", async ({ page, browser }) => {
+    // A quantity no other test uses, so the generated title is unique to this run.
+    const quantity = 1000 + (Date.now() % 8000);
+    const title = `${quantity.toLocaleString("en-US")} kg`;
+    const due = new Date(Date.now() + 120 * 86_400_000).toLocaleString("en-US", { month: "long", year: "numeric", timeZone: "UTC" });
+    await run(page, `I need ${quantity} kg of coconut sugar, organic certified, shipped to Japan by ${due}`);
+    await expect(page).toHaveURL(/\/buyer\/agent\/.+/);
+
+    // Nothing exists before the buyer approves.
+    const other = await page.context().newPage();
+    await other.goto("/en/buyer/rfqs");
+    await expect(other.getByRole("link").filter({ hasText: title })).toHaveCount(0);
+
+    await other.goto(page.url());
+    const approve = { name: /^Approve/ };
+    await expect(page.getByRole("button", approve)).toBeEnabled();
+    await expect(other.getByRole("button", approve)).toBeEnabled();
+    await Promise.all([page.getByRole("button", approve).click(), other.getByRole("button", approve).click()]);
+    await expect(async () => {
+      const urls = [page.url(), other.url()];
+      expect(urls.some((u) => /\/buyer\/rfqs\/[^/?#]+/.test(u))).toBe(true);
+    }).toPass();
+
+    await page.goto("/en/buyer/rfqs");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    const db = new Client({ connectionString: getE2eDatabaseUrl() });
+    await db.connect();
+    try {
+      // The losing request may still be running; the count must settle at, and stay, one.
+      await page.waitForTimeout(1500);
+      const { rows } = await db.query(`SELECT origin, status FROM "Rfq" WHERE quantity = $1 AND unit = 'kg'`, [quantity]);
+      expect(rows).toEqual([{ origin: "AGENT", status: "OPEN" }]);
+    } finally {
+      await db.end();
+    }
+
+    const supplier = await browser.newContext({ storageState: AUTH_STATE_PATHS.supplier, baseURL: getE2eBaseUrl() });
+    const inbox = await supplier.newPage();
+    await inbox.goto("/en/supplier/rfqs");
+    await expect(inbox.getByRole("link").filter({ hasText: title }).first()).toBeVisible();
+    await supplier.close();
   });
 });

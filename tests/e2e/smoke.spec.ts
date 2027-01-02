@@ -10,6 +10,9 @@ test.describe("public smoke", () => {
     await expect(page).toHaveTitle(/SourceNesia/);
     await expect(page.getByRole("banner").getByRole("link", { name: "SourceNesia home" })).toBeVisible();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Find Indonesian suppliers");
+    // Shipment tracking does not exist, so the site must not promise it.
+    await expect(page.locator("html")).not.toContainText(/track (every|your) shipment/i);
+    expect(response?.headers()["content-security-policy"]).toContain("frame-ancestors 'self'");
     const searchbox = page.getByRole("searchbox", { name: "What do you want to source?" });
     await expect(searchbox).toBeVisible();
     const placeholderFits = await searchbox.evaluate((element) => {

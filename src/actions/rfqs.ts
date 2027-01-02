@@ -8,7 +8,7 @@ import { db } from "@/lib/db";
 import { createNotifications } from "@/lib/services/notifications";
 import { writeRfq } from "@/lib/services/rfq-write";
 import { fieldErrors, formValues, type FormState } from "@/lib/validations/form";
-import { ACTIVE_RFQ_STATUSES, rfqSchema } from "@/lib/validations/rfq";
+import { ACTIVE_RFQ_STATUSES, isQuoteExpired, rfqSchema } from "@/lib/validations/rfq";
 
 /*
  * Buyer side of the RFQ workflow.
@@ -64,7 +64,8 @@ export async function closeRfq(rfqId: string) {
 
 /**
  * Buyer decision on one quotation. Accepting is final: the RFQ becomes
- * ACCEPTED and every other open quotation on it is declined.
+ * ACCEPTED and every other open quotation on it is declined. An expired
+ * quotation can only be declined.
  */
 export async function decideQuotation(quotationId: string, decision: "shortlist" | "accept" | "decline") {
   const user = await requireBuyer();
@@ -74,9 +75,9 @@ export async function decideQuotation(quotationId: string, decision: "shortlist"
       status: { in: ["SUBMITTED", "SHORTLISTED"] },
       rfq: { buyerId: user.buyerProfile.id, status: { in: [...ACTIVE_RFQ_STATUSES] } },
     },
-    select: { id: true, rfqId: true, supplier: { select: { user: { select: { id: true } } } }, rfq: { select: { title: true, buyer: { select: { companyName: true } } } } },
+    select: { id: true, rfqId: true, validUntil: true, supplier: { select: { user: { select: { id: true } } } }, rfq: { select: { title: true, buyer: { select: { companyName: true } } } } },
   });
-  if (!q) return { ok: false };
+  if (!q || (decision !== "decline" && isQuoteExpired(q.validUntil))) return { ok: false };
 
   if (decision === "accept") {
     // Which other open quotations this decision auto-declines, for their suppliers.
@@ -84,11 +85,15 @@ export async function decideQuotation(quotationId: string, decision: "shortlist"
       where: { rfqId: q.rfqId, id: { not: q.id }, status: { in: ["SUBMITTED", "SHORTLISTED"] } },
       select: { supplier: { select: { user: { select: { id: true } } } } },
     });
-    await db.$transaction([
-      db.quotation.update({ where: { id: q.id }, data: { status: "ACCEPTED" } }),
-      db.quotation.updateMany({ where: { rfqId: q.rfqId, id: { not: q.id }, status: { in: ["SUBMITTED", "SHORTLISTED"] } }, data: { status: "DECLINED" } }),
-      db.rfq.update({ where: { id: q.rfqId }, data: { status: "ACCEPTED" } }),
-    ]);
+    const won = await db.$transaction(async (tx) => {
+      // Closing the RFQ first means two simultaneous accepts cannot both win.
+      const { count } = await tx.rfq.updateMany({ where: { id: q.rfqId, status: { in: [...ACTIVE_RFQ_STATUSES] } }, data: { status: "ACCEPTED" } });
+      if (count !== 1) return false;
+      await tx.quotation.update({ where: { id: q.id }, data: { status: "ACCEPTED" } });
+      await tx.quotation.updateMany({ where: { rfqId: q.rfqId, id: { not: q.id }, status: { in: ["SUBMITTED", "SHORTLISTED"] } }, data: { status: "DECLINED" } });
+      return true;
+    });
+    if (!won) return { ok: false };
     await createNotifications({
       recipientIds: affected.map((a) => a.supplier.user.id),
       kind: "quote_declined",

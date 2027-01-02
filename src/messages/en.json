@@ -1,11 +1,11 @@
 {
   "Meta": {
-    "title": "SourceNesia: Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
-    "description": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish."
+    "title": "SourceNesia: Source from Indonesia with an AI agent you control",
+    "description": "Tell us what you need. AI drafts your RFQ and matches Indonesian suppliers, and nothing is sent until you approve."
   },
   "Common": {
     "appName": "SourceNesia",
-    "tagline": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
+    "tagline": "Tell us what you need. AI drafts your RFQ and matches Indonesian suppliers, and nothing is sent until you approve.",
     "loading": "Loading…",
     "save": "Save",
     "saveChanges": "Save changes",
@@ -107,8 +107,8 @@
     "actionFailed": "That did not work. Please try again."
   },
   "Home": {
-    "heroTitle": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
-    "heroText": "Find the right Indonesian suppliers, compare real specs and let AI draft your RFQ. You approve every step.",
+    "heroTitle": "Tell us what you need. AI drafts your RFQ and matches Indonesian suppliers, and nothing is sent until you approve.",
+    "heroText": "Find the right Indonesian suppliers, compare real specs and let AI draft your RFQ. Nothing is sent without you.",
     "exploreSuppliers": "Explore Suppliers",
     "joinAsSupplier": "Join as a Supplier",
     "searchLabel": "What do you want to source?",
@@ -161,7 +161,7 @@
     "allSuppliers": "See all suppliers",
     "stepLabel": "Step {n}",
     "heroTitleA": "Find Indonesian suppliers.",
-    "heroTitleB": "Track every shipment.",
+    "heroTitleB": "You approve every step.",
     "heroPhotoAlt": "Farmer picking coffee cherries in Bali, Indonesia",
     "heroAgentTitle": "AI Sourcing Agent",
     "heroAgentText": "RFQ draft ready, waiting for your approval",
@@ -482,7 +482,8 @@
     "agentIncomplete": "Some required details are missing. Use “Edit before sending” to complete them.",
     "reviewNoteShort": "Write at least 10 characters.",
     "documentExpired": "This document has expired, so it cannot be marked as verified.",
-    "documentUnavailable": "This document is no longer available for review. The supplier deleted it or made it private."
+    "documentUnavailable": "This document is no longer available for review. The supplier deleted it or made it private.",
+    "prohibitedItem": "This item cannot be sourced on SourceNesia."
   },
   "Auth": {
     "loginTitle": "Sign in to SourceNesia",
@@ -530,7 +531,8 @@
     "genericError": "Something went wrong. Please try again.",
     "asideTitle": "Source from Indonesia with clear information",
     "asidePoint1": "Compare MOQ, capacity and lead times",
-    "asidePoint2": "See which claims are backed by documents"
+    "asidePoint2": "See which claims are backed by documents",
+    "tooManyAttempts": "Too many sign-in attempts. Wait 15 minutes and try again."
   },
   "RfqStatus": {
     "DRAFT": "Draft",
@@ -925,7 +927,8 @@
     "sentTo": "{count, plural, one {Sent to # supplier} other {Sent to # suppliers}}",
     "viaCategory": "Every published supplier in the category",
     "viaInvite": "Suppliers you chose",
-    "noInvitesYet": "Matching suppliers are added when you send it."
+    "noInvitesYet": "Matching suppliers are added when you send it.",
+    "expiredNote": "This quotation has expired. Message the supplier to ask for a new one."
   },
   "SupplierRfqs": {
     "metaTitle": "Incoming RFQs",

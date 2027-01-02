@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { DEMO_ACCOUNTS, loginAs } from "./support/auth";
+import { uniqueEmail } from "./support/data";
 
 const SESSION_COOKIE = "sourcenesia_session";
 
@@ -48,6 +49,21 @@ test.describe("authentication", () => {
     await expect(page.getByTestId("auth-slideshow").locator("img")).toHaveCount(3);
     const first = await active.getAttribute("src");
     await expect.poll(() => active.getAttribute("src"), { timeout: 8000 }).not.toBe(first);
+  });
+
+  test("repeated wrong passwords are paused, without locking other accounts", async ({ page }) => {
+    const email = uniqueEmail("guess");
+    await page.goto("/en/login");
+    for (let i = 0; i < 10; i++) {
+      const answered = page.waitForResponse((r) => r.request().method() === "POST" && r.url().includes("/login"));
+      await submitLogin(page, email, `WrongPassword${i}`);
+      await answered;
+      await expect(page.getByLabel("Password", { exact: true })).toHaveValue("");
+    }
+    await expect(page.getByText("Email or password is incorrect.")).toBeVisible();
+    await submitLogin(page, email, "WrongPassword10");
+    await expect(page.getByText("Too many sign-in attempts.")).toBeVisible();
+    await loginAs(page, "buyer");
   });
 
   test("invalid credentials are rejected without creating a session", async ({ page, context }) => {

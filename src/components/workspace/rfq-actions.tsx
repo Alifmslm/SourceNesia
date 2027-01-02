@@ -59,7 +59,7 @@ export function CloseRfqButton({ id }: { id: string }) {
 }
 
 /** Buyer's decision buttons on one quotation. */
-export function QuoteDecision({ id, supplier, status, canDecide, messageHref }: { id: string; supplier: string; status: string; canDecide: boolean; messageHref: string }) {
+export function QuoteDecision({ id, supplier, status, canDecide, expired, messageHref }: { id: string; supplier: string; status: string; canDecide: boolean; expired: boolean; messageHref: string }) {
   const t = useTranslations("RfqDetail");
   const te = useTranslations("Errors");
   const [pending, start] = useTransition();
@@ -72,7 +72,8 @@ export function QuoteDecision({ id, supplier, status, canDecide, messageHref }: 
   const open = canDecide && (status === "SUBMITTED" || status === "SHORTLISTED");
   return (
     <div className="flex flex-col gap-1.5">
-      {open && (
+      {open && expired && <p className="text-xs leading-relaxed text-muted">{t("expiredNote")}</p>}
+      {open && !expired && (
         <ConfirmButton
           trigger={
             <Button size="sm" className="w-full">
@@ -88,7 +89,7 @@ export function QuoteDecision({ id, supplier, status, canDecide, messageHref }: 
         />
       )}
       <div className="flex gap-1.5">
-        {open && status === "SUBMITTED" && (
+        {open && !expired && status === "SUBMITTED" && (
           <Button size="sm" variant="outline" className="flex-1" disabled={pending} onClick={() => run("shortlist")} aria-label={t("shortlistName", { supplier })}>
             <Star aria-hidden /> {t("shortlist")}
           </Button>

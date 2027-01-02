@@ -1,6 +1,8 @@
 import { expect, test } from "@playwright/test";
+import { Client } from "pg";
 import { AUTH_STATE_PATHS } from "./support/auth";
 import { futureDate, uniqueSuffix } from "./support/data";
+import { getE2eDatabaseUrl } from "./support/env";
 
 test.describe("buyer workflow", () => {
   test.use({ storageState: AUTH_STATE_PATHS.buyer });
@@ -134,5 +136,42 @@ test.describe("buyer workflow", () => {
     await page.goto("/en/buyer/rfqs");
     const rfqLink = page.getByRole("link").filter({ hasText: title });
     await expect(rfqLink.first()).toBeVisible();
+  });
+
+  test("prohibited goods cannot be requested through the manual form either", async ({ page }) => {
+    await page.goto("/en/buyer/rfqs/new");
+    await page.getByLabel("Product", { exact: true }).fill("Pangolin scales");
+    await page.getByLabel("RFQ title", { exact: true }).fill("E2E prohibited");
+    await page.getByLabel("Requirements", { exact: true }).fill("Any grade");
+    await page.getByLabel("Quantity", { exact: true }).fill("10");
+    await page.getByLabel(/^Needed by/).fill(futureDate(60));
+    await page.getByRole("button", { name: "Send RFQ", exact: true }).click();
+    await expect(page.getByText("This item cannot be sourced on SourceNesia.")).toBeVisible();
+    await expect(page).toHaveURL(/\/en\/buyer\/rfqs\/new$/);
+  });
+
+  test("the server refuses to accept a quotation that expired while the page was open", async ({ page }) => {
+    const title = "Specialty arabica green beans — 2027 harvest";
+    await page.goto("/en/buyer/rfqs");
+    await page.getByRole("link").filter({ hasText: title }).first().click();
+    await page.getByRole("button", { name: "Accept", exact: true }).first().click();
+
+    const db = new Client({ connectionString: getE2eDatabaseUrl() });
+    await db.connect();
+    const setExpiry = (sql: string) => db.query(`UPDATE "Quotation" q SET "validUntil" = ${sql} FROM "Rfq" r WHERE r.id = q."rfqId" AND r.title = $1`, [title]);
+    try {
+      await setExpiry("now() - interval '3 days'");
+      await page.getByRole("dialog").getByRole("button", { name: "Accept", exact: true }).click();
+      await expect(page.getByText("That did not work. Please try again.")).toBeVisible();
+      const { rows } = await db.query(`SELECT status FROM "Rfq" WHERE title = $1`, [title]);
+      expect(rows[0].status).not.toBe("ACCEPTED");
+
+      await page.reload();
+      await expect(page.getByText("This quotation has expired.").first()).toBeVisible();
+      await expect(page.getByRole("button", { name: "Accept", exact: true })).toHaveCount(0);
+    } finally {
+      await setExpiry("now() + interval '30 days'");
+      await db.end();
+    }
   });
 });
