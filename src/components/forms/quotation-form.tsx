@@ -50,10 +50,10 @@ export function QuotationForm({
   }, [state, t]);
 
   return (
-    <form onSubmit={onSubmit} className="grid gap-4" noValidate>
+    <form onSubmit={onSubmit} className="@container grid grid-cols-[minmax(0,1fr)] gap-4" noValidate>
       <input type="hidden" name="rfqId" value={rfqId} />
       {state.formError && <Alert tone="error">{err(state.formError)}</Alert>}
-      <div className="grid grid-cols-[1fr_110px] gap-3">
+      <div className="grid grid-cols-[minmax(0,1fr)_110px] gap-3">
         <Field label={t("unitPrice", { unit: unitLabel })} htmlFor="unitPrice" error={err(e?.unitPrice)}>
           <Input id="unitPrice" name="unitPrice" inputMode="decimal" placeholder="3.85" defaultValue={initial.unitPrice} {...invalidProps(e, "unitPrice")} />
         </Field>
@@ -67,9 +67,12 @@ export function QuotationForm({
           </NativeSelect>
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-x-3 gap-y-4 @md:grid-cols-2">
         <Field label={t("leadTime")} htmlFor="leadTimeDays" error={err(e?.leadTimeDays)}>
           <Input id="leadTimeDays" name="leadTimeDays" inputMode="numeric" defaultValue={initial.leadTimeDays} {...invalidProps(e, "leadTimeDays")} />
+        </Field>
+        <Field label={t("validUntil")} htmlFor="validUntil" error={err(e?.validUntil)}>
+          <Input id="validUntil" name="validUntil" type="date" defaultValue={initial.validUntil} {...invalidProps(e, "validUntil")} />
         </Field>
         <Field label={t("moq", { unit: unitLabel })} htmlFor="moq" optional={tc("optional")} error={err(e?.moq)}>
           <Input id="moq" name="moq" inputMode="numeric" defaultValue={initial.moq} {...invalidProps(e, "moq")} />
@@ -78,7 +81,7 @@ export function QuotationForm({
           <Input id="availableQuantity" name="availableQuantity" inputMode="numeric" defaultValue={initial.availableQuantity} {...invalidProps(e, "availableQuantity")} />
         </Field>
       </div>
-      <div className="grid gap-3 sm:grid-cols-[1fr_140px]">
+      <div className="grid gap-x-3 gap-y-4 @md:grid-cols-[minmax(0,1fr)_140px]">
         <Field label={t("payment")} htmlFor="paymentTerms" error={err(e?.paymentTerms)}>
           <Input id="paymentTerms" name="paymentTerms" placeholder={t("paymentPlaceholder")} defaultValue={initial.paymentTerms} {...invalidProps(e, "paymentTerms")} />
         </Field>
@@ -93,9 +96,6 @@ export function QuotationForm({
           </NativeSelect>
         </Field>
       </div>
-      <Field label={t("validUntil")} htmlFor="validUntil" error={err(e?.validUntil)} className="sm:max-w-56">
-        <Input id="validUntil" name="validUntil" type="date" defaultValue={initial.validUntil} {...invalidProps(e, "validUntil")} />
-      </Field>
       <Field label={t("notes")} htmlFor="notes" optional={tc("optional")} error={err(e?.notes)}>
         <Textarea id="notes" name="notes" rows={3} defaultValue={initial.notes} placeholder={t("notesPlaceholder")} />
       </Field>

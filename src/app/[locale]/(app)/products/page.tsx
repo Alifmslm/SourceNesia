@@ -40,7 +40,7 @@ export default async function ProductsPage({ searchParams }: PageProps<"/[locale
     <>
       <PageHeader title={t("title")} description={t("description")} />
 
-      <form action="" method="get" className="mt-8 grid gap-8 lg:grid-cols-[280px_1fr]">
+      <form action="" method="get" className="mt-8 grid gap-8 lg:grid-cols-[280px_minmax(0,1fr)]">
         <aside aria-label={tc("filters")}>
           <FilterShell activeCount={activeCount}>
             <div className="space-y-5 rounded-2xl border border-line bg-surface p-5">

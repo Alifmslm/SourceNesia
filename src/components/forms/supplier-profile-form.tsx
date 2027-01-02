@@ -141,7 +141,7 @@ export function SupplierProfileForm({
       </FormSection>
 
       <FormSection title={tp("capabilities")} description={t("capabilitiesHint")}>
-        <div className="grid grid-cols-[1fr_140px] gap-3">
+        <div className="grid gap-x-3 gap-y-4 @sm:grid-cols-[minmax(0,1fr)_140px]">
           <Field label={tp("monthlyCapacity")} htmlFor="monthlyCapacity" optional={tc("optional")} error={err(e?.monthlyCapacity)}>
             <Input id="monthlyCapacity" name="monthlyCapacity" inputMode="numeric" placeholder="20" defaultValue={initial.monthlyCapacity} {...invalidProps(e, "monthlyCapacity")} />
           </Field>

@@ -49,14 +49,15 @@ export type InvitableSupplier = {
   saved: boolean;
 };
 
+/** Columns inside follow the width of the card (@md, @2xl, ...), not the screen. */
 function Section({ n, title, children }: { n: number; title: string; children: React.ReactNode }) {
   return (
-    <Card className="p-5 md:p-6">
+    <Card className="@container p-5 md:p-6">
       <h2 className="flex items-center gap-2.5 text-[15px] font-semibold">
         <span className="grid size-6 place-items-center rounded-full bg-sun-400 text-xs font-bold text-bark-900">{n}</span>
         {title}
       </h2>
-      <div className="mt-4 grid gap-4">{children}</div>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
     </Card>
   );
 }
@@ -111,7 +112,7 @@ export function RfqForm({
         if (el.name === "quantity" || el.name === "unit" || el.name === "productName") setSummary((s) => ({ ...s, [el.name]: el.value }));
         if (el.name === "destinationCountry") setSummary((s) => ({ ...s, country: el.value }));
       }}
-      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_320px]"
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px]"
       noValidate
     >
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
@@ -124,7 +125,7 @@ export function RfqForm({
         <Section n={1} title={t("whatTitle")}>
           <fieldset>
             <legend className="mb-2 text-sm font-medium">{t("category")}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 @max-xs:grid-cols-1 @2xl:grid-cols-4">
               {categories.map((c) => {
                 const { icon: Icon, tint, ink } = categoryVisual(c.slug);
                 return (
@@ -134,7 +135,7 @@ export function RfqForm({
                       <span className={cn("grid size-7 shrink-0 place-items-center rounded-lg", tint, ink)}>
                         <Icon className="size-4" aria-hidden />
                       </span>
-                      {c.name}
+                      <span className="min-w-0 break-words">{c.name}</span>
                     </span>
                   </label>
                 );
@@ -165,7 +166,7 @@ export function RfqForm({
         </Section>
 
         <Section n={3} title={t("deliveryTitle")}>
-          <div className="grid grid-cols-[1fr_130px] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-3">
             <Field label={t("quantity")} htmlFor="quantity" error={err(e?.quantity)}>
               <Input id="quantity" name="quantity" inputMode="numeric" defaultValue={initial.quantity} {...invalidProps(e, "quantity")} />
             </Field>
@@ -179,7 +180,7 @@ export function RfqForm({
               </NativeSelect>
             </Field>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="grid gap-x-3 gap-y-4 @lg:grid-cols-2">
             <Field label={t("destination")} htmlFor="destinationCountry" error={err(e?.destinationCountry)}>
               <NativeSelect id="destinationCountry" name="destinationCountry" defaultValue={initial.destinationCountry} {...invalidProps(e, "destinationCountry")}>
                 {countries.map((c) => (
@@ -199,7 +200,7 @@ export function RfqForm({
         </Section>
 
         <Section n={4} title={t("whoTitle")}>
-          <fieldset className="grid gap-2 sm:grid-cols-2">
+          <fieldset className="grid gap-2 @md:grid-cols-2">
             <legend className="sr-only">{t("whoTitle")}</legend>
             {(["CATEGORY", "INVITED"] as const).map((v) => {
               const Icon = v === "CATEGORY" ? UsersRound : Lock;

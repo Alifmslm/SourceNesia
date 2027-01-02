@@ -31,7 +31,7 @@ export default async function SavedSuppliersPage() {
           }
         />
       ) : (
-        <ul className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-3">
+        <ul className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-2 2xl:grid-cols-3">
           {saved.map(({ card }) => (
             <li key={card.id} className="h-full">
               <SavedSupplierCard supplier={card} />

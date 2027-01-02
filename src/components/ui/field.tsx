@@ -15,7 +15,7 @@ type FieldProps = {
 export function Field({ label, htmlFor, hint, error, optional, className, children }: FieldProps) {
   const message = Array.isArray(error) ? error[0] : error;
   return (
-    <div className={cn("flex flex-col gap-1.5", className)}>
+    <div className={cn("flex min-w-0 flex-col gap-1.5", className)}>
       <label htmlFor={htmlFor} className="flex items-baseline justify-between gap-2 text-sm font-medium text-ink">
         <span>{label}</span>
         {optional && <span className="text-xs font-normal text-muted">{optional}</span>}
@@ -36,12 +36,13 @@ export function Field({ label, htmlFor, hint, error, optional, className, childr
 
 export function FormSection({ title, description, children }: { title: ReactNode; description?: ReactNode; children: ReactNode }) {
   return (
-    <fieldset className="grid gap-5 border-t border-line pt-6 first-of-type:border-t-0 first-of-type:pt-0 md:grid-cols-[220px_1fr] md:gap-8">
+    <fieldset className="grid gap-5 border-t border-line pt-6 first-of-type:border-t-0 first-of-type:pt-0 md:grid-cols-[220px_minmax(0,1fr)] md:gap-8">
       <div>
         <legend className="text-[15px] font-semibold text-ink">{title}</legend>
         {description && <p className="mt-1 text-[13px] leading-relaxed text-muted">{description}</p>}
       </div>
-      <div className="grid gap-4">{children}</div>
+      {/* Columns inside follow the width of this box (@sm, @md, ...), not the screen. */}
+      <div className="@container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
     </fieldset>
   );
 }

@@ -42,12 +42,13 @@ export type ProductFormValues = {
   images: { id: string; fileId: string }[];
 };
 
+/** Columns inside follow the width of the card (@sm, @md, ...), because the sidebar and right rail make it much narrower than the screen. */
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <Card className="p-5 md:p-6">
+    <Card className="@container p-5 md:p-6">
       <h2 className="text-[15px] font-semibold">{title}</h2>
       {hint && <p className="mt-0.5 text-[13px] text-muted">{hint}</p>}
-      <div className="mt-4 grid gap-4">{children}</div>
+      <div className="mt-4 grid grid-cols-[minmax(0,1fr)] gap-4">{children}</div>
     </Card>
   );
 }
@@ -87,7 +88,7 @@ export function ProductForm({
         const el = ev.target as unknown as HTMLInputElement;
         if (el.name && el.type !== "file" && el.type !== "hidden") set(el.name, el.value);
       }}
-      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]"
+      className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_340px]"
       noValidate
     >
       {initial.id && <input type="hidden" name="id" value={initial.id} />}
@@ -98,7 +99,7 @@ export function ProductForm({
         <Section title={t("categoryTitle")} hint={t("categoryHint")}>
           <fieldset aria-describedby={e?.category ? "category-error" : undefined}>
             <legend className="sr-only">{t("categoryTitle")}</legend>
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 @lg:grid-cols-4">
               {categories.map((c) => {
                 const { icon: Icon, tint, ink } = categoryVisual(c.slug);
                 return (
@@ -106,15 +107,15 @@ export function ProductForm({
                     <input type="radio" name="category" value={c.slug} defaultChecked={initial.category === c.slug} className="peer sr-only" />
                     <span
                       className={cn(
-                        "flex h-full flex-col items-start gap-2 rounded-xl border border-line bg-surface p-3 text-[13px] font-medium leading-snug transition-colors",
+                        "flex h-full flex-col items-start gap-2 @sm:flex-row @sm:items-center @lg:flex-col @lg:items-start rounded-xl border border-line bg-surface p-3 text-[13px] font-medium leading-snug transition-colors",
                         "hover:border-bark-700/40 peer-checked:border-bark-800 peer-checked:bg-bark-800 peer-checked:text-white",
                         "peer-focus-visible:ring-2 peer-focus-visible:ring-sun-400/70",
                       )}
                     >
-                      <span className={cn("grid size-8 place-items-center rounded-lg", tint, ink)}>
+                      <span className={cn("grid size-8 shrink-0 place-items-center rounded-lg", tint, ink)}>
                         <Icon className="size-4" aria-hidden />
                       </span>
-                      {c.name}
+                      <span className="min-w-0 break-words">{c.name}</span>
                     </span>
                   </label>
                 );
@@ -142,7 +143,7 @@ export function ProductForm({
 
         <Section title={t("specsTitle", { category: catName })} hint={t("specsHint")}>
           {/* key = category, so switching category gives a fresh set of fields */}
-          <div key={live.category} className="grid gap-4 sm:grid-cols-2">
+          <div key={live.category} className="grid gap-4 @sm:grid-cols-2">
             {defs.map((d) => (
               <Field key={d.key} label={d.unit ? `${attr(d.key)} (${d.unit})` : attr(d.key)} htmlFor={`attr_${d.key}`} optional={tc("optional")} error={err(e?.[`attr_${d.key}`])}>
                 <Input id={`attr_${d.key}`} name={`attr_${d.key}`} defaultValue={initial.attributes[d.key] ?? ""} {...invalidProps(e, `attr_${d.key}`)} />
@@ -152,7 +153,7 @@ export function ProductForm({
         </Section>
 
         <Section title={t("commercialTitle")} hint={t("commercialHint")}>
-          <div className="grid grid-cols-[1fr_130px] gap-3">
+          <div className="grid grid-cols-[minmax(0,1fr)_130px] gap-3">
             <Field label={tp("moq")} htmlFor="moq" error={err(e?.moq)}>
               <Input id="moq" name="moq" inputMode="numeric" defaultValue={initial.moq} {...invalidProps(e, "moq")} />
             </Field>
@@ -168,11 +169,11 @@ export function ProductForm({
           </div>
 
           <div>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-[1fr_1fr_110px_130px]">
-              <Field label={t("priceMin")} htmlFor="priceMin" optional={tc("optional")} error={err(e?.priceMin)}>
+            <div className="grid grid-cols-2 gap-x-3 gap-y-4 @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_110px_130px]">
+              <Field label={t("priceMin")} htmlFor="priceMin" optional={tc("optional")} error={err(e?.priceMin)} className="@max-sm:col-span-2">
                 <Input id="priceMin" name="priceMin" inputMode="decimal" placeholder="2.40" defaultValue={initial.priceMin} {...invalidProps(e, "priceMin")} />
               </Field>
-              <Field label={t("priceMax")} htmlFor="priceMax" optional={tc("optional")} error={err(e?.priceMax)}>
+              <Field label={t("priceMax")} htmlFor="priceMax" optional={tc("optional")} error={err(e?.priceMax)} className="@max-sm:col-span-2">
                 <Input id="priceMax" name="priceMax" inputMode="decimal" placeholder="2.90" defaultValue={initial.priceMax} {...invalidProps(e, "priceMax")} />
               </Field>
               <Field label={t("currency")} htmlFor="currency" error={err(e?.currency)}>
@@ -198,8 +199,8 @@ export function ProductForm({
             <p className="mt-1.5 text-[13px] text-muted">{t("priceHint")}</p>
           </div>
 
-          <div className="grid gap-3 sm:grid-cols-[1fr_1fr_130px]">
-            <Field label={t("leadTime")} htmlFor="leadTimeDays" optional={tc("optional")} error={err(e?.leadTimeDays)}>
+          <div className="grid gap-x-3 gap-y-4 @sm:grid-cols-[minmax(0,1fr)_130px] @2xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_130px]">
+            <Field label={t("leadTime")} htmlFor="leadTimeDays" optional={tc("optional")} error={err(e?.leadTimeDays)} className="@sm:@max-2xl:col-span-2">
               <Input id="leadTimeDays" name="leadTimeDays" inputMode="numeric" placeholder="21" defaultValue={initial.leadTimeDays} {...invalidProps(e, "leadTimeDays")} />
             </Field>
             <Field label={t("capacity")} htmlFor="monthlyCapacity" optional={tc("optional")} error={err(e?.monthlyCapacity)}>
