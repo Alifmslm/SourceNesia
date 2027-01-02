@@ -28,7 +28,11 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm i18n:check
       - run: pnpm test:unit
-      - run: pnpm build
+      - name: Build
+        # The build loads the database client but never connects, so a placeholder is enough.
+        run: pnpm build
+        env:
+          DATABASE_URL: postgresql://placeholder:placeholder@localhost:5432/placeholder
 
   e2e:
     runs-on: ubuntu-latest
