@@ -138,6 +138,19 @@ model Session {
   @@index([userId])
 }
 
+/// One row per recent failed sign-in, used only to slow down password guessing.
+/// Holds hashes, never the email or IP address itself.
+model LoginAttempt {
+  id         String   @id @default(cuid())
+  accountKey String // sha256(email + ip)
+  ipKey      String // sha256(ip)
+  createdAt  DateTime @default(now())
+
+  @@index([accountKey, createdAt])
+  @@index([ipKey, createdAt])
+  @@index([createdAt])
+}
+
 model BuyerProfile {
   id           String   @id @default(cuid())
   userId       String   @unique

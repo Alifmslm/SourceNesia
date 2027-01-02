@@ -6,6 +6,7 @@ import { redirect } from "@/i18n/navigation";
 import { setLocaleCookie } from "@/lib/i18n/locale-cookie";
 import { isLocale } from "@/i18n/routing";
 import { dashboardPathFor, type Role } from "@/lib/navigation";
+import { beginLoginAttempt } from "@/lib/auth/login-throttle";
 import { createSession, destroySession } from "@/lib/auth/session";
 import { EmailTakenError, authenticate, registerUser } from "@/lib/services/accounts";
 import { loginSchema, registerSchema } from "@/lib/validations/auth";
@@ -23,8 +24,11 @@ export async function login(_prev: FormState, formData: FormData): Promise<FormS
   const echo = { email: values.email };
   if (!parsed.success) return { ok: false, errors: fieldErrors(parsed.error), values: echo };
 
+  const attempt = await beginLoginAttempt(parsed.data.email);
+  if (!attempt.allowed) return { ok: false, formError: "tooManyAttempts", values: echo };
   const user = await authenticate(parsed.data.email, parsed.data.password);
   if (!user) return { ok: false, formError: "invalidCredentials", values: echo };
+  await attempt.succeeded();
 
   await createSession(user.id);
 
