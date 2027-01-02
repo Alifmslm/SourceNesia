@@ -8,6 +8,15 @@
  * the model, which judges intent.
  */
 
+// Specific on purpose: "ivory cotton" is a colour and "tenun Sabu" is a textile from Sabu island.
+const PROHIBITED =
+  /\b(narcotics?|narkoba|cocaine|heroin|methamphetamine|sabu[- ]sabu|ganja|cannabis|marijuana|firearms?|senjata api|ammunition|amunisi|explosives?|bahan peledak|(elephant|raw|carved) ivory|ivory (tusks?|carvings?|ornaments?|jewell?ery)|gading gajah|pangolin|trenggiling|rhino horn|cula badak)\b|^\s*ivory\s*$/im;
+
+/** Illegal goods. Used by the offline parser and by every RFQ write, manual ones included. */
+export function isProhibited(text: string) {
+  return PROHIBITED.test(text);
+}
+
 export type RemovedKind = "code" | "link";
 
 const CODE_PATTERNS: RegExp[] = [

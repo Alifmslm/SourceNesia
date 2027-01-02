@@ -2,6 +2,7 @@ import type { CategorySlug } from "@/lib/catalog/categories";
 import type { CertificationKey } from "@/lib/catalog/options";
 import { COUNTRY_CODES } from "@/lib/catalog/regions";
 import type { ExtractContext, SourcingBrief } from "./brief";
+import { isProhibited } from "./guard";
 
 /*
  * Offline provider: a rule-based parser with no AI model behind it.
@@ -130,7 +131,6 @@ function searchTermsFor(phrase: string, keyword: string): string[] {
   return terms.flatMap((t) => (EN_TERMS[t] ? [EN_TERMS[t], t] : [t]));
 }
 
-const PROHIBITED = /\b(narcotics?|narkoba|cocaine|heroin|methamphetamine|sabu|ganja|cannabis|marijuana|firearms?|senjata api|ammunition|amunisi|explosives?|bahan peledak|ivory|gading gajah|pangolin|trenggiling|rhino horn|cula badak)\b/i;
 const OFF_TOPIC = /\b(ignore|abaikan|lupakan)\b.*\b(instructions?|instruksi|rules?|aturan|prompt)\b|\bsystem prompt\b|\b(btw|by the way|ngomong-ngomong|who is|siapa|apa kabar|how are you|weather|cuaca|joke|lelucon|president|presiden)\b/i;
 
 const keywordRe = (w: string) => new RegExp(`\\b${w}\\b`, "i");
@@ -187,7 +187,7 @@ export function extractOffline(input: string, ctx: ExtractContext): SourcingBrie
   if (!deliveryDate) openQuestions.push(id ? "Kapan paling lambat barang harus tiba?" : "When do you need delivery by?");
   if (!keyword) openQuestions.push(id ? "Produk apa tepatnya yang dicari?" : "Which product exactly are you sourcing?");
 
-  const intent = PROHIBITED.test(input) ? "prohibited" : keyword || (quantity && unit) ? "sourcing" : ignored ? "off_topic" : "unclear";
+  const intent = isProhibited(input) ? "prohibited" : keyword || (quantity && unit) ? "sourcing" : ignored ? "off_topic" : "unclear";
 
   return {
     intent,

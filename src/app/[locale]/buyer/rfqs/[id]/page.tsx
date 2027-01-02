@@ -22,7 +22,7 @@ import { getLabel } from "@/lib/i18n/server-labels";
 import { compareQuotations, getBuyerRfq } from "@/lib/services/rfqs";
 import { formatDate, formatMoney, formatNumber } from "@/lib/utils/format";
 import { cn } from "@/lib/utils/cn";
-import { ACTIVE_RFQ_STATUSES } from "@/lib/validations/rfq";
+import { ACTIVE_RFQ_STATUSES, isQuoteExpired } from "@/lib/validations/rfq";
 
 export async function generateMetadata(props: PageProps<"/[locale]/buyer/rfqs/[id]">): Promise<Metadata> {
   const user = await requireBuyer();
@@ -93,9 +93,9 @@ export default async function BuyerRfqDetailPage(props: PageProps<"/[locale]/buy
     {
       label: t("validUntil"),
       cell: (q) => (
-        <span className={cn(q.validUntil < new Date() && "text-error")}>
+        <span className={cn(isQuoteExpired(q.validUntil) && "text-error")}>
           {formatDate(q.validUntil, locale)}
-          {q.validUntil < new Date() && ` · ${t("expired")}`}
+          {isQuoteExpired(q.validUntil) && ` · ${t("expired")}`}
         </span>
       ),
     },
@@ -208,7 +208,7 @@ export default async function BuyerRfqDetailPage(props: PageProps<"/[locale]/buy
                     </th>
                     {rfq.quotations.map((q) => (
                       <td key={q.id} className="border-l border-line p-4 align-top">
-                        <QuoteDecision id={q.id} supplier={q.supplier.companyName} status={q.status} canDecide={active} messageHref={messageHref(q.supplier.id, q.supplier.slug)} />
+                        <QuoteDecision id={q.id} supplier={q.supplier.companyName} status={q.status} canDecide={active} expired={isQuoteExpired(q.validUntil)} messageHref={messageHref(q.supplier.id, q.supplier.slug)} />
                       </td>
                     ))}
                   </tr>

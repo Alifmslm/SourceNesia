@@ -1,14 +1,19 @@
 import "server-only";
+import { isProhibited } from "@/lib/ai/guard";
 import { db } from "@/lib/db";
 import { createNotifications } from "@/lib/services/notifications";
 import type { RfqInput } from "@/lib/validations/rfq";
 
 export type RfqWriteResult = { ok: true; id: string; submitted: boolean } | { ok: false; formError: string; errors?: Record<string, string[]> };
 
+class AgentRunTakenError extends Error {}
+
 /**
  * The one place an RFQ is written, shared by the manual form and the Sourcing
  * Agent's approval. Ownership is checked here, invitees are always re-read from
- * the database (only published suppliers), and an agent run can be linked once.
+ * the database (only published suppliers), and an agent run can be linked once:
+ * the link is claimed inside the transaction, so simultaneous approvals of the
+ * same proposal leave exactly one RFQ.
  */
 export async function writeRfq({ buyerId, rfqId, input, agentRunId }: { buyerId: string; rfqId: string | null; input: RfqInput; agentRunId?: string | null }): Promise<RfqWriteResult> {
   if (rfqId) {
@@ -16,6 +21,8 @@ export async function writeRfq({ buyerId, rfqId, input, agentRunId }: { buyerId:
     if (!draft) return { ok: false, formError: "notFound" };
   }
   const run = agentRunId ? await db.agentRun.findFirst({ where: { id: agentRunId, buyerId, approvedRfqId: null }, select: { id: true } }) : null;
+  if (agentRunId && !run) return { ok: false, formError: "agentAlreadyApproved" };
+  if (isProhibited(`${input.title}\n${input.productName}`)) return { ok: false, formError: "prohibitedItem" };
 
   const { category, supplierIds, intent, visibility, ...data } = input;
   const submit = intent === "submit";
@@ -39,16 +46,25 @@ export async function writeRfq({ buyerId, rfqId, input, agentRunId }: { buyerId:
     ...(submit ? { status: "OPEN" as const, submittedAt: new Date() } : {}),
   };
 
-  const id = await db.$transaction(async (tx) => {
+  const write = db.$transaction(async (tx) => {
     const rfq = rfqId
       ? await tx.rfq.update({ where: { id: rfqId }, data: fields, select: { id: true } })
       : await tx.rfq.create({ data: { ...fields, buyerId }, select: { id: true } });
     // While a draft, the invite list is replaced wholesale; drafts are never visible to suppliers.
     await tx.rfqInvite.deleteMany({ where: { rfqId: rfq.id } });
     if (invitees.length) await tx.rfqInvite.createMany({ data: invitees.map((s) => ({ rfqId: rfq.id, supplierId: s.id })), skipDuplicates: true });
-    if (run) await tx.agentRun.update({ where: { id: run.id }, data: { approvedRfqId: rfq.id } });
+    if (run) {
+      // Waits for a competing transaction, then sees its link and matches nothing.
+      const { count } = await tx.agentRun.updateMany({ where: { id: run.id, approvedRfqId: null }, data: { approvedRfqId: rfq.id } });
+      if (count !== 1) throw new AgentRunTakenError();
+    }
     return rfq.id;
   });
+  const id = await write.catch((e: unknown) => {
+    if (e instanceof AgentRunTakenError) return null;
+    throw e;
+  });
+  if (id === null) return { ok: false, formError: "agentAlreadyApproved" };
 
   // Submitted RFQs notify every invited supplier (new invites only — re-read
   // so a resubmitted draft that changed its invite list still matches reality).

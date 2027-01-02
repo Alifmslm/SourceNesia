@@ -1,11 +1,11 @@
 {
   "Meta": {
-    "title": "SourceNesia: Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
-    "description": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish."
+    "title": "SourceNesia: Sourcing dari Indonesia dengan agen AI yang Anda kendalikan",
+    "description": "Ceritakan kebutuhan Anda. AI menyusun draf RFQ dan mencocokkan supplier Indonesia, dan tidak ada yang terkirim sebelum Anda setujui."
   },
   "Common": {
     "appName": "SourceNesia",
-    "tagline": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
+    "tagline": "Ceritakan kebutuhan Anda. AI menyusun draf RFQ dan mencocokkan supplier Indonesia, dan tidak ada yang terkirim sebelum Anda setujui.",
     "loading": "Memuat…",
     "save": "Simpan",
     "saveChanges": "Simpan perubahan",
@@ -107,8 +107,8 @@
     "actionFailed": "Gagal. Silakan coba lagi."
   },
   "Home": {
-    "heroTitle": "Tell us what you need, get matched with suppliers, and track your shipment from start to finish.",
-    "heroText": "Temukan supplier Indonesia yang tepat, bandingkan spesifikasi nyata, dan biarkan AI menyusun RFQ. Anda menyetujui setiap langkah.",
+    "heroTitle": "Ceritakan kebutuhan Anda. AI menyusun draf RFQ dan mencocokkan supplier Indonesia, dan tidak ada yang terkirim sebelum Anda setujui.",
+    "heroText": "Temukan supplier Indonesia yang tepat, bandingkan spesifikasi nyata, dan biarkan AI menyusun RFQ. Tidak ada yang terkirim tanpa Anda.",
     "exploreSuppliers": "Jelajahi Supplier",
     "joinAsSupplier": "Bergabung sebagai Supplier",
     "searchLabel": "Apa yang ingin Anda sourcing?",
@@ -161,7 +161,7 @@
     "allSuppliers": "Lihat semua supplier",
     "stepLabel": "Langkah {n}",
     "heroTitleA": "Temukan supplier Indonesia.",
-    "heroTitleB": "Lacak setiap pengiriman.",
+    "heroTitleB": "Setiap langkah Anda setujui.",
     "heroPhotoAlt": "Petani memetik buah kopi di Bali, Indonesia",
     "heroAgentTitle": "Agen Sourcing AI",
     "heroAgentText": "Draf RFQ siap, menunggu persetujuan Anda",
@@ -482,7 +482,8 @@
     "agentIncomplete": "Ada detail wajib yang belum ada. Pakai “Edit dulu” untuk melengkapinya.",
     "reviewNoteShort": "Tulis minimal 10 karakter.",
     "documentExpired": "Dokumen ini sudah kedaluwarsa, jadi tidak bisa ditandai terverifikasi.",
-    "documentUnavailable": "Dokumen ini tidak lagi tersedia untuk direview. Supplier menghapusnya atau menjadikannya privat."
+    "documentUnavailable": "Dokumen ini tidak lagi tersedia untuk direview. Supplier menghapusnya atau menjadikannya privat.",
+    "prohibitedItem": "Barang ini tidak bisa dicari di SourceNesia."
   },
   "Auth": {
     "loginTitle": "Masuk ke SourceNesia",
@@ -530,7 +531,8 @@
     "genericError": "Terjadi kesalahan. Silakan coba lagi.",
     "asideTitle": "Sourcing dari Indonesia dengan informasi yang jelas",
     "asidePoint1": "Bandingkan MOQ, kapasitas, dan lead time",
-    "asidePoint2": "Lihat klaim mana yang didukung dokumen"
+    "asidePoint2": "Lihat klaim mana yang didukung dokumen",
+    "tooManyAttempts": "Terlalu banyak percobaan masuk. Tunggu 15 menit, lalu coba lagi."
   },
   "RfqStatus": {
     "DRAFT": "Draf",
@@ -925,7 +927,8 @@
     "sentTo": "Dikirim ke {count} supplier",
     "viaCategory": "Semua supplier tayang di kategori ini",
     "viaInvite": "Supplier pilihanmu",
-    "noInvitesYet": "Supplier yang cocok ditambahkan saat RFQ dikirim."
+    "noInvitesYet": "Supplier yang cocok ditambahkan saat RFQ dikirim.",
+    "expiredNote": "Penawaran ini sudah kedaluwarsa. Kirim pesan ke supplier untuk meminta yang baru."
   },
   "SupplierRfqs": {
     "metaTitle": "RFQ masuk",

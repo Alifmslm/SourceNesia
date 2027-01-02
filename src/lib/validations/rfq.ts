@@ -14,6 +14,9 @@ const startOfToday = () => {
   return d;
 };
 
+/** A quotation can be accepted through the whole of its last valid day (UTC). */
+export const isQuoteExpired = (validUntil: Date) => validUntil < startOfToday();
+
 /*
  * Date rules are field-level, not superRefine: zod skips object refinements
  * while any field is invalid, which would hide the date error until later.
