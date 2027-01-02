@@ -84,4 +84,38 @@ test.describe("sourcing agent guardrails", () => {
     await expect(inbox.getByRole("link").filter({ hasText: title }).first()).toBeVisible();
     await supplier.close();
   });
+
+  test("shows the plan and every step it took, and keeps them after a reload", async ({ page }) => {
+    await run(page, "I need 5 tons of coconut sugar, organic certified, shipped to Japan within 5 months by December 2027");
+    await expect(page.getByRole("button", { name: /^Approve/ })).toBeVisible();
+    await page.reload();
+    const steps = page.getByTestId("agent-steps");
+    for (const name of ["Made a plan", "Search suppliers", "Check capacity", "Check certifications", "Prepare the RFQ draft", "Ask for your approval"]) await expect(steps.getByText(name, { exact: true })).toBeVisible();
+    await expect(page.getByTestId("agent-plan").getByText("(done)")).toHaveCount(5);
+    await steps.getByText("technical details").nth(1).click();
+    await expect(steps.getByText('"newCandidates"')).toBeVisible();
+    await expect(steps.getByText("supplierId")).toHaveCount(0);
+  });
+
+  test("does not recommend a supplier that cannot produce the quantity", async ({ page }) => {
+    await run(page, "I need 900000 tons of coconut sugar shipped to Japan by December 2027");
+    await expect(page.getByText(/is too little: about/).first()).toBeVisible();
+    await expect(page.getByText("No supplier met every requirement")).toBeVisible();
+    await expect(page.locator('input[name="supplierIds"]:checked')).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /^Approve/ })).toBeDisabled();
+  });
+
+  test("a declined proposal can never be sent, not even from a page that was already open", async ({ page }) => {
+    await run(page, "I need 7 tons of coconut sugar shipped to Japan by December 2027");
+    await expect(page.getByRole("button", { name: /^Approve/ })).toBeEnabled();
+    const stale = await page.context().newPage();
+    await stale.goto(page.url());
+
+    await page.getByRole("button", { name: "Decline proposal" }).click();
+    await expect(page.getByText("this proposal can no longer be sent")).toBeVisible();
+
+    await stale.getByRole("button", { name: /^Approve/ }).click();
+    await expect(stale.getByText("You declined this proposal").first()).toBeVisible();
+    await expect(stale).toHaveURL(/\/buyer\/agent\//);
+  });
 });
