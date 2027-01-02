@@ -28,9 +28,18 @@ Follow [Conventional Commits](https://www.conventionalcommits.org/) for every co
 
 ## Branch names
 
+Create a new branch from the intended base before starting each new change. Keep follow-up fixes for the same pull request on its branch. Do not make changes or commit directly on `main`.
+
 Use conventional branch names that reflect the branch's primary purpose:
 
 - Use `<type>/<short-kebab-case-description>`, for example `fix/login-register-error-messages` or `feat/supplier-onboarding`.
 - Use the same standard types as commit messages: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, or `revert`.
 - Use lowercase letters, numbers, and hyphens; do not use spaces or underscores.
 - Keep the description concise and choose the type that best matches the branch's main change.
+
+## Pull request review requirements
+
+- Use `.github/pull_request_template.md`. Describe what changed, what reviewers should expect to see, and which screens or workflows are affected.
+- Attach screenshots to the PR description for every user-visible change. Show the affected states, including before and after when that helps illustrate the change. For a PR without a visual change, state why screenshots do not apply and include relevant verification evidence.
+- Provide step-by-step manual test instructions with the starting page, required role, setup or test data, and expected results. For changes without a UI, provide the commands or checks reviewers can run and their expected results.
+- Report the checks you ran and their results. Identify any checks you could not run. Call out any migration, environment variable, or deployment step reviewers need to know about.
